@@ -142,6 +142,13 @@ export function paintCourt(canvas, court, grid, era, p, squares, focus, hover, m
             : blend(p['colour-mid'], p['colour-max'], (colourFraction - .5) * 2);
         ctx.fillRect(xpos, ypos, w, h);
     }
+    if (region?.fill) {
+        ctx.save();
+        ctx.globalAlpha = .68;
+        ctx.fillStyle = region.fill;
+        ctx.fill(areaPath(region.zone, region.rule, grid, x, y, scale), 'evenodd');
+        ctx.restore();
+    }
     ctx.strokeStyle = p['court-line'];
     ctx.lineWidth = Math.max(1, scale * .12);
     ctx.strokeRect(.8, .8, width - 1.6, height - 1.6);

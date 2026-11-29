@@ -1,7 +1,7 @@
-import { matchupScout } from './matchup-scout.js?v=1';
+import { matchupScout } from './matchup-scout.js?v=2';
 import { teamMixMap } from './team-mix-map.js?v=1';
 import { shotChallenge } from './shot-challenge.js?v=2';
-import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=7';
+import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=8';
 import { renderStudy } from './study-findings.js?v=6';
 import { shotMix } from './shot-mix.js?v=4';
 import { headline, shooters, ladder, teamReport, teamControl, prediction, teamStory, startPoints } from './overview.js?v=11';
@@ -768,6 +768,11 @@ async function start() {
         const data = await json('data/matchup-scout-' + year + '.json');
         if (!matches(data)) throw new Error('Matchup source has changed');
         return data;
+    }, (canvas, year, zone) => {
+        const rule = index.court.eras.find(era => era.first_season <= year && year <= era.last_season);
+        const colours = palette();
+        paintCourt(canvas, index.court, index.grid, [rule], colours, [], null, null, 'share', 1, 0,
+            {zone, rule, fill: colours.accent});
     });
     json('data/team-mix-2025.json').then(data => {
         if (matches(data)) teamMixMap($('team-mix-map'), data);

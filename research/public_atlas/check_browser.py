@@ -999,7 +999,9 @@ def verify_matchup_scout(browser, base):
             assert f"{a['met'][0]} of {card['shots'][3]}" in js("document.querySelector('.scout-met').textContent")
             rounded = [int(100*n/total + .5) for n, total in zip(
                 [a['off'][0], a['allowed'][0], a['league']], card['shots'])]
-            assert js("[...document.querySelectorAll('.scout-bars b')].map(n=>Number(n.textContent))") == rounded
+            assert js("[...document.querySelectorAll('.scout-reading .scout-value')].map(n=>n.textContent)") == [f'{n}%' for n in rounded]
+            assert js("document.getElementById('scout-area').value") == str(z)
+            assert js("document.querySelector('.scout-court').dataset.area") == str(z)
             if a['players']:
                 player = a['players'][0]
                 assert js("document.querySelector('.scout-star').textContent") == player['name']
@@ -1014,6 +1016,10 @@ def verify_matchup_scout(browser, base):
                 assert js("[...document.querySelectorAll('.scout-plays a')].map(n=>n.href.split('/').pop())") == [str(r[0]) for r in player['plays']]
                 assert js("location.hash").endswith(f"/{z}/{player['id']}")
                 js("document.querySelector('.scout-clear').click()")
+        assert not js("document.querySelector('.scout-details').open")
+        browser.select('scout-area', 2)
+        assert js("document.querySelector('.scout-court').dataset.area") == '2'
+        assert js("document.querySelector('.scout-row[aria-pressed=true] .scout-zone').textContent") == data['zones'][2]
         before = js("document.querySelector('.scout-match').textContent")
         js("document.querySelector('[data-scout-side][aria-pressed=false]').click()")
         assert before != js("document.querySelector('.scout-match').textContent")
