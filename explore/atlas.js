@@ -1,5 +1,5 @@
 import { matchupScout } from './matchup-scout.js?v=3';
-import { teamMixMap } from './team-mix-map.js?v=1';
+import { teamMixMap } from './team-mix-map.js?v=2';
 import { shotChallenge } from './shot-challenge.js?v=2';
 import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=8';
 import { renderStudy } from './study-findings.js?v=6';

@@ -8,6 +8,22 @@ function mark(parent, tag, attrs, text) {
     return el;
 }
 
+function takeaway(city, observed, view) {
+    const [, lowLocation, highLocation] = view.mix;
+    const [, lowScoring, highScoring] = view.within;
+    const location = lowLocation > 0 ? 'higher' : highLocation < 0 ? 'lower' : '';
+    const scoring = lowScoring > 0 ? 'more' : highScoring < 0 ? 'less' : '';
+    if (scoring) {
+        const spots = location ? location + ' scoring spots' : 'those spots';
+        return city + ' scored ' + scoring + ' than expected from ' + spots + '.';
+    }
+    if (location) {
+        const points = location === 'higher' ? 'more' : 'fewer';
+        return city + ' shot from places where teams usually score ' + points + ' points.';
+    }
+    return city + ' averaged ' + observed.toFixed(1) + ' points per 100 shots.';
+}
+
 export function teamMixMap(section, data) {
     const teamPicker = section.querySelector('select');
     const grid = section.querySelector('#mix-grid');
@@ -36,8 +52,8 @@ export function teamMixMap(section, data) {
             mark(svg, 'text', {x: col, y: 259, 'text-anchor': 'middle'}, String(k * xmax).replace('-', '−'));
             mark(svg, 'text', {x: 36, y: row + 4, 'text-anchor': 'end'}, String(k * ymax).replace('-', '−'));
         }
-        mark(svg, 'text', {x: 44, y: 17, class: 'mix-axis-title'}, 'Scoring within locations');
-        mark(svg, 'text', {x: 218, y: 281, 'text-anchor': 'middle', class: 'mix-axis-title'}, 'Shot mix');
+        mark(svg, 'text', {x: 44, y: 17, class: 'mix-axis-title'}, 'Scoring from those spots');
+        mark(svg, 'text', {x: 218, y: 281, 'text-anchor': 'middle', class: 'mix-axis-title'}, 'Shot locations');
         const [m, mlo, mhi] = view.mix, [w, wlo, whi] = view.within;
         mark(svg, 'line', {x1: x(mlo), x2: x(mhi), y1: y(w), y2: y(w), class: 'mix-whisker'});
         mark(svg, 'line', {x1: x(m), x2: x(m), y1: y(wlo), y2: y(whi), class: 'mix-whisker'});
@@ -50,13 +66,23 @@ export function teamMixMap(section, data) {
         }
         const end = m > 0;
         mark(svg, 'text', {x: x(m) + (end ? -9 : 9), y: y(w) - 9, 'text-anchor': end ? 'end' : 'start', class: 'mix-name'}, team.name.split(' ').at(-1));
-        section.querySelector('.mix-result h3').textContent = team.name;
+        const city = team.name.split(' ').slice(0, -1).join(' ');
+        const reference = peers.checked ? 'Other teams' : 'WNBA';
+        section.querySelector('#mix-map-title').textContent = takeaway(city, team.observed, view);
+        section.querySelector('.mix-reference-label').textContent = reference + ' overall';
+        section.querySelector('.mix-expected-label').textContent = peers.checked
+            ? 'Expected if other teams shot from the same spots'
+            : 'Expected if the league shot from the same spots';
+        section.querySelector('.mix-actual-label').textContent = city + ' actually scored';
+        section.querySelector('.mix-reference-score').textContent = view.baseline.toFixed(1);
+        section.querySelector('.mix-expected-score').textContent = (view.baseline + m).toFixed(1);
+        section.querySelector('.mix-actual-score').textContent = team.observed.toFixed(1);
         for (const metric of ['mix', 'within']) {
             const [v, lo, hi] = view[metric], cell = section.querySelector('.mix-' + metric);
             cell.querySelector('strong').textContent = signed(v);
             cell.querySelector('small').textContent = signed(lo) + ' to ' + signed(hi);
         }
-        section.querySelector('.mix-observed').textContent = team.observed.toFixed(2) + ' points per 100 shots, against a ' + view.baseline.toFixed(2) + ' benchmark.';
+        section.querySelector('.mix-observed').textContent = team.name + ' averaged ' + team.observed.toFixed(2) + ' points per 100 shots from the attacking half. The comparison average was ' + view.baseline.toFixed(2) + '.';
     }
     for (const control of [teamPicker, grid, peers]) control.addEventListener('change', draw);
     svg.addEventListener('click', event => {

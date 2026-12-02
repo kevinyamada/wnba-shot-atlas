@@ -1082,6 +1082,15 @@ def verify_mix_map(browser, base):
     browser.wait("document.querySelectorAll('#team-mix-map:not([hidden]) [data-team]').length === 13")
     assert js("document.querySelector('#team-mix-map a').href") == base + 'study/shot-mix/#other-teams'
     assert js("document.getElementById('mix-team').value") == '6'
+    assert not js("document.querySelector('.mix-details').open")
+    assert not js("document.querySelector('.mix-figure svg').checkVisibility()")
+    assert js("document.querySelectorAll('#team-mix-map :is(h2,h3,h4)').length") == 1
+    assert js("document.getElementById('mix-map-title').textContent") == 'Los Angeles shot from places where teams usually score more points.'
+    browser.select('mix-team', 9)
+    assert js("document.getElementById('mix-map-title').textContent") == 'New York scored more than expected from those spots.'
+    assert js("[...document.querySelectorAll('.mix-scores dd')].map(n=>n.textContent)") == ['99.8', '98.8', '105.4']
+    js("document.querySelector('.mix-details summary').click()")
+    assert js("document.querySelector('.mix-figure svg').checkVisibility()")
     for grid, peers, key in [(True, True, 'gridPeers'), (False, True, 'regionsPeers'),
                              (False, False, 'regionsLeague'), (True, False, 'gridLeague')]:
         for control, checked in [('mix-grid', grid), ('mix-peers', peers)]:
@@ -1089,16 +1098,27 @@ def verify_mix_map(browser, base):
         for team in teams:
             browser.select('mix-team', team['id'])
             view = team['views'][key]
+            city = team['name'].rsplit(' ', 1)[0]
             assert js("document.querySelector('.mix-dot.selected').dataset.team") == str(team['id'])
-            assert js("document.querySelector('.mix-result h3').textContent") == team['name']
+            assert js("document.getElementById('mix-map-title').textContent").startswith(city + ' ')
+            assert js("document.querySelector('.mix-actual-label').textContent") == city + ' actually scored'
+            assert js("document.querySelector('.mix-reference-label').textContent") == ('Other teams overall' if peers else 'WNBA overall')
+            label = 'Expected if other teams shot from the same spots' if peers else 'Expected if the league shot from the same spots'
+            assert js("document.querySelector('.mix-expected-label').textContent") == label
+            expected = team['observed'] - view['within'][0]
+            assert abs(expected - (view['baseline'] + view['mix'][0])) < 1e-7
+            scores = [view['baseline'], expected, team['observed']]
+            assert js("[...document.querySelectorAll('.mix-scores dd')].map(n=>n.textContent)") == [f'{n:.1f}' for n in scores]
             for metric in ['mix', 'within']:
                 values = [f'{n:+.2f}'.replace('-', '−') for n in view[metric]]
                 assert js(f"document.querySelector('.mix-{metric} strong').textContent") == values[0]
                 assert js(f"document.querySelector('.mix-{metric} small').textContent") == ' to '.join(values[1:])
-            assert f"{view['baseline']:.2f} benchmark" in js("document.querySelector('.mix-observed').textContent")
+            assert f"{view['baseline']:.2f}" in js("document.querySelector('.mix-observed').textContent")
     js("document.querySelector('.mix-dot[data-team=\"8\"] circle').dispatchEvent(new MouseEvent('click', {bubbles:true}))")
     assert js("document.getElementById('mix-team').value") == '8'
-    print('TEAM_MIX_BROWSER_VERIFIED 13 teams, four benchmarks, exact ranges, chart selection', flush=True)
+    js("document.querySelector('.mix-details summary').click()")
+    assert js("document.querySelector('.mix-actual-label').textContent") == 'Minnesota actually scored'
+    print('TEAM_MIX_BROWSER_VERIFIED one headline, 13 teams, four benchmarks, exact scores and ranges, chart selection', flush=True)
 
 
 def verify_links(browser, url):

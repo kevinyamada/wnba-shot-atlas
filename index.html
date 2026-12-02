@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare WNBA shooting from 1997 to 2026 by season, team, player and position on the court.">
   <title>WNBA Shot Atlas | Explore 1997 to 2026</title>
-  <link rel="stylesheet" href="explore/atlas.css?v=27">
+  <link rel="stylesheet" href="explore/atlas.css?v=28">
   <script src="theme.js?v=light-default"></script>
-  <script type="module" src="explore/atlas.js?v=30"></script>
+  <script type="module" src="explore/atlas.js?v=31"></script>
 </head>
 <body>
   <a class="skip" href="#explorer">Skip to the shot explorer</a>
@@ -194,21 +194,41 @@
         </div>
       </section>
       <section id="team-mix-map" class="mix-map" aria-labelledby="mix-map-title" hidden>
-        <div class="mix-head"><p class="challenge-period">2025 regular season</p><h2 id="mix-map-title">Where did each team gain or lose points?</h2>
-          <p>Each dot is a team. Farther right means a more valuable shot mix. Higher means the team scored more than expected from those locations.</p></div>
-        <div class="mix-layout">
-          <div class="mix-figure"><svg viewBox="0 0 420 288" role="img" aria-label="Team shot mix against scoring within locations, in field-goal points per 100 shots. Choose any team below for exact values."></svg>
-            <p class="caption">The lines through the selected team show its 95% game-resampled ranges. Both axes use field-goal points per 100 shots.</p></div>
-          <div class="mix-panel"><label for="mix-team">Choose a team</label><select id="mix-team"></select>
-            <fieldset><legend>Set the benchmark</legend>
-              <label><input id="mix-grid" type="checkbox" checked> Use four-foot squares</label>
-              <label><input id="mix-peers" type="checkbox" checked> Use only the other 12 teams</label></fieldset>
-            <div class="mix-result" aria-live="polite" aria-atomic="true"><h3></h3><dl>
-              <div class="mix-mix"><dt>Shot mix</dt><dd><strong></strong><small></small></dd></div>
-              <div class="mix-within"><dt>Scoring within locations</dt><dd><strong></strong><small></small></dd></div>
-            </dl><p class="mix-observed"></p></div>
-            <a href="study/shot-mix/#other-teams">How the benchmarks work and chart data</a></div>
+        <div class="mix-toolbar">
+          <span>2025 regular season</span>
+          <label for="mix-team">Team <select id="mix-team"></select></label>
         </div>
+        <div class="mix-story" aria-live="polite" aria-atomic="true">
+          <h2 id="mix-map-title"></h2>
+          <figure class="mix-scoreboard">
+            <figcaption>Points per 100 shots from the attacking half</figcaption>
+            <dl class="mix-scores">
+              <div><dt class="mix-reference-label"></dt><dd class="mix-reference-score"></dd></div>
+              <div><dt class="mix-expected-label"></dt><dd class="mix-expected-score"></dd></div>
+              <div class="mix-actual"><dt class="mix-actual-label"></dt><dd class="mix-actual-score"></dd></div>
+            </dl>
+          </figure>
+        </div>
+        <details class="mix-details">
+          <summary>Compare all 13 teams</summary>
+          <div class="mix-layout">
+            <div class="mix-figure">
+              <svg viewBox="0 0 420 288" role="img" aria-label="All 13 teams. Moving right means higher scoring shot locations. Moving up means more points than expected from those spots. Both axes show points per 100 shots."></svg>
+              <p class="caption">Each dot is a team. The lines show the selected team’s 95% ranges across repeated samples of whole games.</p>
+            </div>
+            <div class="mix-panel">
+              <fieldset><legend>Comparison settings</legend>
+                <label><input id="mix-grid" type="checkbox" checked> Split the court into 4 foot squares</label>
+                <label><input id="mix-peers" type="checkbox" checked> Compare with the other 12 teams only</label>
+              </fieldset>
+              <div class="mix-result"><dl>
+                <div class="mix-mix"><dt>Points from shot locations</dt><dd><strong></strong><small></small></dd></div>
+                <div class="mix-within"><dt>Points above or below the estimate</dt><dd><strong></strong><small></small></dd></div>
+              </dl><p class="mix-observed"></p></div>
+              <a href="study/shot-mix/#other-teams">Full results and how the numbers work</a>
+            </div>
+          </div>
+        </details>
       </section>
       <div class="more-list">
         <details class="more" id="more-history"><summary>How has this spot changed over the years?</summary>

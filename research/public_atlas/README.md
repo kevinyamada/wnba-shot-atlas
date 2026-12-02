@@ -136,6 +136,8 @@ The held-out court diagnostic replays the published training settings for 2024�
 
 ### The 2025 team shot mix chart
 
+The scorecard shows three numbers per 100 shots. In order, they are the comparison teams’ usual scoring, their expected scoring from the selected team’s locations, and the selected team’s actual scoring. The middle number is the baseline plus the location contribution. The headline describes a contribution when its 95% range stays on one side of zero. Otherwise it reports the observed scoring rate. Expand **Compare all 13 teams** for the original chart and settings.
+
 Run `team_regions_2025.py` against the pinned 2025 shots, or choose **WNBA public: 2025 team shot mix benchmarks** in VS Code. The page and its [chart data](../../explore/data/team-mix-2025.json) compare seven regions and four-foot squares nested within them. Each team can use the whole league or the other 12 teams as its benchmark. Empty reference cells use the reference teams’ rate in the parent region. The baseline uses the same reference teams as the cell rates. Each interval is the middle 95% of 2,000 whole-game resamples, with both sides of a game kept together. The intervals describe individual components. All four views use the same sampled games.
 
 ### Opponent scout
