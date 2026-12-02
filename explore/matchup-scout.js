@@ -4,11 +4,11 @@ const pct = n => n.toFixed(1) + '%';
 const short = name => name.split(' ').at(-1);
 const city = name => name.split(' ').slice(0, -1).join(' ') || name;
 const locations = [
-    ['Near the basket', 'within 4 feet of the basket'],
-    ['Short two point shots', 'between 4 and 10 feet from the basket'],
-    ['Midrange shots', 'from midrange, inside the three point line'],
-    ['Corner threes', 'from the corners beyond the three point line'],
-    ['Threes outside the corners', 'from beyond the three point line, outside the corners']
+    {name:'Near the basket', place:'within 4 feet of the basket', shots:'shots near the basket', defend:'protect the basket'},
+    {name:'Short two point shots', place:'between 4 and 10 feet from the basket', shots:'short two point shots', defend:'contest the short shots just outside the basket'},
+    {name:'Midrange shots', place:'from midrange, inside the three point line', shots:'midrange shots', defend:'get a hand up on midrange shots'},
+    {name:'Corner threes', place:'from the corners beyond the three point line', shots:'corner threes', defend:'stay close to the corner shooters'},
+    {name:'Threes outside the corners', place:'from beyond the three point line, outside the corners', shots:'threes from the wings and the top', defend:'stay with shooters on the wings and up top'}
 ];
 const questions = [
     'What opens the path to the rim: a cut, a roll or an offensive rebound? Who is in position to help?',
@@ -36,6 +36,17 @@ function shotLine(counts) {
     return counts[0] ? (counts[1] / counts[0]).toFixed(2) + ' field-goal points per shot' : 'no attempts';
 }
 
+function gamePlan(side, area, zone) {
+    const defending = side === 'defend';
+    const gap = area.off - area.allowed;
+    if (Math.max(area.off, area.allowed) <= area.league - 3) return 'prepare for other shots first';
+    if (area.overlap >= 3 || (defending ? gap >= 3 : gap <= -3)) {
+        return defending ? zone.defend : 'look for ' + zone.shots;
+    }
+    if (!defending && gap >= 3) return 'have a second option ready if ' + zone.shots + ' aren’t open';
+    return defending ? 'use your usual coverage on ' + zone.shots : 'take ' + zone.shots + ' when they’re open';
+}
+
 export function matchupScout(section, load, paintArea) {
     const find = selector => section.querySelector(selector);
     const season = find('#scout-year'), us = find('#scout-us'), them = find('#scout-them');
@@ -44,7 +55,7 @@ export function matchupScout(section, load, paintArea) {
     const court = find('.scout-court'), areaPicker = find('#scout-area');
     const cache = new Map();
     let pack, side = 'defend', selected = 0, playerId, version = 0;
-    areaPicker.replaceChildren(...locations.map(([name], zone) => new Option(name, String(zone))));
+    areaPicker.replaceChildren(...locations.map(({name}, zone) => new Option(name, String(zone))));
 
     function drawArea() {
         if (pack && !result.hidden) paintArea(court, pack.season, selected);
@@ -81,14 +92,13 @@ export function matchupScout(section, load, paintArea) {
         find('.scout-def-key').textContent = defName + ' allowed';
         find('.scout-scale').textContent = '0–' + ceiling + '% of shots';
         const area = areas[selected];
-        const [areaName, place] = locations[selected];
+        const zone = locations[selected];
+        const {name:areaName, place} = zone;
         const offCity = city(pack.teams[offense]), defCity = city(pack.teams[defense]);
-        const rounded = value => Math.round(value) + '%';
-        find('.scout-lead').replaceChildren(offCity + ' took ', el('strong', rounded(area.off), 'scout-value'),
-            ' of its shots ' + place + '.');
-        find('.scout-against').textContent = defCity + '’s opponents';
-        find('.scout-allowed').textContent = rounded(area.allowed);
-        find('.scout-league').textContent = rounded(area.league);
+        find('.scout-lead').textContent = 'Against ' + city(pack.teams[them.value]) + ', ' + gamePlan(side, area, zone) + '.';
+        const percent = value => el('strong', Math.round(value) + '%', 'scout-value');
+        find('.scout-evidence').replaceChildren(offCity + ' took ', percent(area.off), ' of its shots ' + place + '. ',
+            defCity + '’s opponents took ', percent(area.allowed), ' there. The WNBA average was ', percent(area.league), '.');
         areaPicker.value = String(selected);
         court.setAttribute('aria-label', 'Half court with ' + areaName.toLowerCase() + ' highlighted.');
         drawArea();

@@ -985,7 +985,10 @@ def verify_matchup_scout(browser, base):
         browser.wait(f"document.querySelector('#scout-year')?.value === '{year}' && document.querySelector('#scout-us')?.value === '{us}' && document.querySelector('#scout-them')?.value === '{them}' && document.querySelector('.scout-result')?.hidden === false && document.querySelector('[data-scout-side][aria-pressed=true]')?.dataset.scoutSide === '{side}'")
         off, defense = (them, us) if side == 'defend' else (us, them)
         card = data['cards'][f'{off}-{defense}']
+        opponent = data['teams'][str(them)].rsplit(' ', 1)[0]
         assert ' vs. ' in js("document.querySelector('.scout-match').textContent")
+        assert js("[...document.querySelectorAll('.scout-board select, .scout-board button')].every(n => n.checkVisibility())")
+        assert js("parseFloat(getComputedStyle(document.querySelector('.scout-lead')).fontSize) > parseFloat(getComputedStyle(document.querySelector('.scout-value')).fontSize)")
         ids = js("[...document.querySelector('#scout-them').options].map(o=>o.value)")
         assert str(us) not in ids and len(ids) == len(data['teams'])-1
         assert js("document.querySelector('.scout-row[aria-pressed=true] .scout-zone').textContent") == data['zones'][zone]
@@ -999,7 +1002,11 @@ def verify_matchup_scout(browser, base):
             assert f"{a['met'][0]} of {card['shots'][3]}" in js("document.querySelector('.scout-met').textContent")
             rounded = [int(100*n/total + .5) for n, total in zip(
                 [a['off'][0], a['allowed'][0], a['league']], card['shots'])]
-            assert js("[...document.querySelectorAll('.scout-reading .scout-value')].map(n=>n.textContent)") == [f'{n}%' for n in rounded]
+            plan = js("document.querySelector('.scout-lead').textContent")
+            assert plan.startswith(f'Against {opponent}, ') and '%' not in plan
+            if year == 2026 and z == 0:
+                assert plan == 'Against Chicago, protect the basket.'
+            assert js("[...document.querySelectorAll('.scout-evidence .scout-value')].map(n=>n.textContent)") == [f'{n}%' for n in rounded]
             assert js("document.getElementById('scout-area').value") == str(z)
             assert js("document.querySelector('.scout-court').dataset.area") == str(z)
             if a['players']:
@@ -1023,7 +1030,13 @@ def verify_matchup_scout(browser, base):
         before = js("document.querySelector('.scout-match').textContent")
         js("document.querySelector('[data-scout-side][aria-pressed=false]').click()")
         assert before != js("document.querySelector('.scout-match').textContent")
-    print('MATCHUP_SCOUT_VERIFIED both seasons, both sides, ten area samples, personnel and play links', flush=True)
+        assert js("document.querySelector('.scout-lead').textContent").startswith(f'Against {opponent}, ')
+        if year == 2026:
+            browser.select('scout-area', 0)
+            assert js("document.querySelector('.scout-lead').textContent") == 'Against Chicago, look for shots near the basket.'
+            browser.select('scout-area', 1)
+            assert js("document.querySelector('.scout-lead').textContent") == 'Against Chicago, prepare for other shots first.'
+    print('MATCHUP_SCOUT_VERIFIED visible settings, coaching advice, both seasons, both sides, ten area samples, personnel and play links', flush=True)
 
 
 def verify_challenge(browser, base):
