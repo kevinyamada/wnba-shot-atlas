@@ -1182,10 +1182,13 @@ def verify_links(browser, url):
     visit('?season=2025&team=6&cell=0')
     js("window.prompt = () => null; document.getElementById('copy-link').click()")
     assert 'cell=0' in js("document.getElementById('copy-link').dataset.link")
+    browser.wait("!!document.querySelector('#team-report a[href*=shot-mix]')")
     assert js("document.querySelector('#team-report a[href*=shot-mix]')?.hash") == '#team-6'
     visit('?season=2025')
     browser.wait("!!document.getElementById('team-table')")
-    js("Array.from(document.querySelectorAll('#team-report button')).find(b => b.textContent === 'Whole possessions').click()")
+    possessions_button = "Array.from(document.querySelectorAll('#team-report button')).find(b => b.textContent === 'Whole possessions')"
+    browser.wait(f"!!{possessions_button}")
+    js(f"{possessions_button}.click()")
     report = js("document.getElementById('team-report').textContent")
     assert 'free throws included' in report and 'field goals only' not in report
     browser.call('Page.navigate', {'url': url + 'study/shot-mix/#team-6'})
