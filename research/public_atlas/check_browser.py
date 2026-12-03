@@ -416,7 +416,6 @@ def verify_overview(browser):
     """Match the main visual, the shooter comparison and the information ladder with their saved values."""
     js = browser.js
     mix = json.loads((ROOT / 'explore/data/shot-mix.json').read_bytes())
-    timing = json.loads((ROOT / 'explore/data/shot-timing.json').read_bytes())
     browser.wait("!document.getElementById('headline').hidden && !document.getElementById('more-shooters').hidden && !document.getElementById('more-ladder').hidden")
     change = mix['comparisons'][0]
     areas = [a for a in mix['comparisonAreas'] if a['comparison'] == change['comparison']][:3]
@@ -424,9 +423,7 @@ def verify_overview(browser):
     for row, share, rate in zip(bars, ('share_before', 'share_after'), ('points_per_shot_before', 'points_per_shot_after'), strict=True):
         assert row == [[f"{round(100 * a[share])}%", f"{a[rate]:.2f} a shot"] for a in areas], row
     points = js("[...document.querySelectorAll('#headline .takeaways strong')].map(node => node.textContent)")
-    groups = timing['scopes']['both']['groups']
-    steal = round(100 * groups['Steal']['shots'][timing['mainSeconds']] / groups['Steal']['starts'])
-    assert points[:3] == [f"{round(100 * areas[2]['share_after'])}%", f"{change['after']:.2f}", f'{steal}%'], points
+    assert points == [f"{round(100 * areas[2]['share_after'])}%", f"{change['after']:.2f}"], points
     js("document.getElementById('headline').scrollIntoView({block:'start'})")
     browser.save_image('atlas_headline_desktop.png')
 
@@ -534,7 +531,7 @@ def verify_team_report(browser):
     assert js("document.querySelectorAll('#team-table thead th').length") == 6
     control = js("[...document.querySelector('#team-control table').tBodies[0].rows].map(r => r.cells[1].textContent.split(' ')[0])")
     assert control == [f"{row['split_half']:.2f}" for row in data['repeatability']]
-    assert js("document.querySelectorAll('#headline .takeaways li').length") == 4
+    assert js("document.querySelectorAll('#headline .takeaways li').length") == 2
     words = lambda value: 'very consistent' if value >= .75 else 'fairly consistent' if value >= .5 else 'only somewhat consistent' if value >= .3 else 'not consistent'
     repeat = {row['measure']: row['split_half'] for row in data['repeatability']}
     trust = js("document.getElementById('team-consistency').textContent")
@@ -610,7 +607,7 @@ def verify_prediction(browser):
     data = json.loads((ROOT / 'explore/data/prediction-2027.json').read_bytes())
     signed = lambda value: ('−' if value < 0 else '+') + f'{abs(value):.1f}'
     browser.wait("!document.getElementById('more-prediction').hidden")
-    assert js("document.querySelector('#more-prediction summary').textContent").startswith('Prediction')
+    assert js("document.querySelector('#more-prediction summary').textContent") == 'What does the model expect in 2027?'
     shown = js("[...document.querySelectorAll('#prediction .takeaways strong')].map(node => node.textContent)")
     assert shown == [f"{row['prediction']:.1f}%" if row['measure'].startswith('Share') else f"{row['prediction']:.2f}" for row in data['league']], shown
     rows = "[...document.querySelectorAll('#prediction-teams .relative-row')].map(r => [r.querySelector('span').textContent, r.querySelector('em').textContent, Number(r.dataset.value), Number(r.dataset.last)])"
@@ -740,7 +737,17 @@ def verify(browser, url):
     assert js("document.querySelectorAll('#court-primary [data-era-key] span').length") == 3
     browser.save_image('atlas_all_desktop.png')
     assert js("[...document.querySelectorAll('details.more')].every(node => !node.open)")
-    js("document.querySelectorAll('details.more').forEach(node => { node.open = true; })")
+    assert js("[...document.querySelectorAll('.topic-group[open]')].map(n=>n.id)") == ['topic-shots']
+    assert not js("document.getElementById('phase').checkVisibility()")
+    js("document.getElementById('filter-toggle').click()")
+    assert js("document.getElementById('phase').checkVisibility() && document.getElementById('filter-toggle').getAttribute('aria-expanded') === 'true'")
+    browser.select('phase', '1')
+    browser.wait("document.getElementById('filter-scope').textContent === 'Playoffs'")
+    js("document.getElementById('filter-toggle').click()")
+    assert js("document.getElementById('filter-scope').checkVisibility()")
+    browser.select('phase','all')
+    browser.wait("document.getElementById('filter-scope').textContent === 'Regular + playoffs'")
+    js("document.querySelectorAll('details.topic-group, details.more').forEach(node => { node.open = true; })")
     verify_shots_allowed(browser)
     verify_overview(browser)
     verify_team_report(browser)
@@ -890,7 +897,7 @@ def verify(browser, url):
         js("document.getElementById('team-report').scrollIntoView({block:'start'})")
         assert js("(() => { const t = document.getElementById('team-table'); return t.scrollWidth <= t.parentElement.clientWidth + 1 || t.parentElement.scrollWidth > t.parentElement.clientWidth; })()"), width
         browser.save_image(f'atlas_team_report_mobile_{width}.png')
-        js("document.querySelectorAll('details.more').forEach(node => { node.open = true; })")
+        js("document.querySelectorAll('details.topic-group, details.more').forEach(node => { node.open = true; })")
         assert js("[...document.querySelectorAll('.timing-card')].every(c => c.offsetWidth > 0 && c.getBoundingClientRect().right <= innerWidth)")
         assert js("(() => { const t = document.getElementById('area-table'); return t.scrollWidth <= t.parentElement.clientWidth && t.getBoundingClientRect().right <= innerWidth; })()"), width
         js("document.getElementById('areas-title').scrollIntoView({block:'start'})")
@@ -926,6 +933,9 @@ def verify(browser, url):
     browser.call('Page.navigate', {'url': urljoin(url, 'lab/')})
     browser.wait("location.pathname.endsWith('/lab/') && document.body?.dataset.ready === 'true'")
     assert js("document.querySelector('.tabs a[aria-current=page]').textContent") == 'Methods lab'
+    assert not js("document.querySelector('.lab-scores-detail').open")
+    js("document.querySelector('.lab-scores-detail summary').click()")
+    assert js("document.getElementById('lab-scores').checkVisibility()")
     shown = js("[...document.querySelectorAll('#lab-scores .relative-row[data-method]')].map(r => [r.dataset.method, r.querySelector('em').textContent])")
     assert shown == [[row['method'], f"{row['brier']:.5f}"] for row in lab['methods']], shown
     browser.wait("document.getElementById('lab-spot').textContent.includes('%')")
@@ -935,7 +945,12 @@ def verify(browser, url):
         assert js("document.getElementById('lab-spot').textContent").endswith(f'{100 * value:.1f}%'), name
     assert js("document.querySelectorAll('#lab-spot-all tbody tr').length") == len(lab['methods'])
     about = js("document.querySelector('#lab-surface .caption').textContent")
-    assert ' In technical terms: ' in about and not about.startswith(' In technical terms'), about
+    assert about and not js("document.getElementById('lab-method-detail').checkVisibility()")
+    js("document.querySelector('#lab-surface details summary').click()")
+    assert js("document.getElementById('lab-method-detail').textContent") == next(m['description'] for m in lab['methods'] if m['method'] == 'Stacked ensemble')
+    browser.wait("!!document.querySelector('#forecast-errors.lab-fold')")
+    assert not js("[...document.querySelectorAll('.lab-fold')].some(d => d.open)")
+    js("document.querySelectorAll('.lab-fold').forEach(d=>d.open=true)")
     assert js("[...document.querySelectorAll('#lab-moran .area-line')].map(r => r.dataset.value)") == [f"{row['morans_i']:.3f}" for row in lab['moran']]
     assert js("[...document.querySelectorAll('#lab-weights .area-line')].map(r => Number(r.dataset.value))") == [row['weight'] for row in lab['weights']]
     browser.wait("(() => { const c = document.getElementById('lab-variogram'); return c.width > 100 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0); })()")
@@ -1043,7 +1058,8 @@ def verify_challenge(browser, base):
     data = json.loads((ROOT / 'explore/data/heldout-spatial.json').read_bytes())
     js = browser.js
     browser.wait("document.querySelector('#shot-challenge:not([hidden]) .challenge-dots')?.children.length === 100")
-    assert js("document.querySelector('#headline + #matchup-scout + #shot-challenge + #team-mix-map + .more-list > details').id") == 'more-history'
+    assert js("!!document.querySelector('#headline + #matchup-scout + #team-mix-map + .more-list #topic-shots #more-history')")
+    browser.wait("document.querySelector('#topic-models').open && document.querySelector('#more-challenge').open && document.querySelector('#shot-challenge').checkVisibility()")
     assert js("document.querySelector('#shot-challenge .challenge-source').href") == base + 'lab/#forecast-errors'
     outcomes = set()
     for period, rows in [('All three', data['regions']), *((str(s['season']), s['regions']) for s in data['seasons'])]:
@@ -1174,6 +1190,10 @@ def verify_links(browser, url):
     assert 'free throws included' in report and 'field goals only' not in report
     browser.call('Page.navigate', {'url': url + 'study/shot-mix/#team-6'})
     browser.wait("!!document.querySelector('#team-6 tbody tr')")
+    browser.wait("document.getElementById('report-team')?.value === 'team-6'")
+    assert js("[...document.querySelectorAll('.team-breakdowns > section:not([hidden])')].map(s=>s.id)") == ['team-6']
+    js("const picker = document.getElementById('report-team'); picker.value='team-9'; picker.dispatchEvent(new Event('change'))")
+    assert js("location.hash === '#team-9' && document.querySelector('#team-9').checkVisibility() && !document.querySelector('#team-6').checkVisibility()")
     assert js("document.querySelectorAll('#results tbody tr').length") == 13
     assert js("[...document.querySelectorAll('section[id^=team-]')].every(s => s.querySelectorAll('tbody tr').length === 7)")
     browser.call('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 1, 'mobile': True})

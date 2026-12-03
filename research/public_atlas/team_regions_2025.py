@@ -112,26 +112,49 @@ def main():
     content = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2025 shot mix and conversion · WNBA Shot Atlas</title><meta name="description" content="Where each WNBA team gained and lost field-goal points in 2025.">
-<link rel="stylesheet" href="../../style.css"><script src="../../theme.js"></script></head><body>
-<a class="skip" href="#results">Skip to team results</a><header><a href="../../">WNBA Shot Atlas</a>
-<button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark mode">☾</button></header>
-<main><h1>Where did teams gain their points in 2025?</h1>
-<p class="lede">Los Angeles gained from where it shot. Minnesota scored above the league rate in all seven regions. Las Vegas overcame an unfavorable mix, while Chicago scored below expectation despite a favorable mix.</p>
-<section id="results"><h2>Field-goal points per 100 shots</h2><p>The league averaged {baseline:.2f}. Shot mix measures how much each team’s shot locations raised or lowered its expected scoring. Within-region scoring measures how far a team finished above or below that expectation. Select a team for its regional breakdown.</p>
-{table(['Team','Observed','Shot mix','Within region'], overview)}</section>
-<section><h2>How to read the comparison</h2>
+<link rel="stylesheet" href="../../style.css"><script src="../../theme.js"></script><link rel="stylesheet" href="../../site.css?v=1">
+<script src="../../reading.js?v=1" defer></script>
+</head><body class="reading">
+<a class="skip" href="#results">Skip to team results</a><header class="masthead">
+    <div class="masthead-inner">
+      <span class="brand"><span class="brand-ball" aria-hidden="true"></span>WNBA Shot Atlas</span>
+      <nav class="tabs" aria-label="Sections">
+        <a href="../../">Atlas</a>
+        <a href="../../#matchup-scout">Opponent scout</a>
+        <a href="../../lab/">Methods lab</a>
+      </nav>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾</button>
+    </div>
+  </header>
+<main><section class="intro"><h1>How teams scored in 2025</h1>
+<p class="lede">Los Angeles took shots from higher scoring spots. Minnesota scored above the league rate in all seven court areas.</p></section>
+<section id="results"><h2>Points per 100 shots</h2><p>The league averaged {baseline:.2f}. The last two columns show what came from shot locations and how well the team scored from those spots. Pick a team for its breakdown.</p>
+{table(['Team','Points scored','From shot locations','From shooting there'], overview)}</section>
+<div class="team-breakdowns">
+<label for="report-team" class="report-picker" hidden>Team breakdown<select id="report-team"></select></label>
+{''.join(sections)}
+</div>
+<details class="reading-fold" data-print-open><summary>How the scores are calculated</summary>
 <p>The original study counted {len(shots):,} attempts and {int(shots.points.sum()):,} field-goal points in {len(games)} regular-season games. Excluding {len(shots)-len(kept)} beyond-half-court attempts worth zero points leaves {len(kept):,} shots. Free throws are excluded.</p>
 <p>For each region, the mix contribution is the team’s difference from league shot share multiplied by the difference between the regional and overall league scoring rates. The within-region contribution is the team’s share times its scoring-rate difference from the league. Add both columns to the league baseline to recover observed scoring. Rounding can change a total by 0.01.</p>
-<p>The ranges resample {len(games)} entire games {DRAWS:,} times, keeping opponents together and recalculating league rates. Within-region scoring combines shooting ability, difficulty, defender pressure and exact location. This comparison describes the season and cannot establish the payoff from changing shot selection.</p></section>
-<section><h2>Does a finer court grid change the result?</h2>
+<p>The ranges resample {len(games)} entire games {DRAWS:,} times, keeping opponents together and recalculating league rates. Within-region scoring combines shooting ability, difficulty, defender pressure and exact location. This comparison describes the season and cannot establish the payoff from changing shot selection.</p></details>
+<details class="reading-fold" data-print-open><summary>Does a smaller court area change the result?</summary>
 <p>Dividing each region into four-foot squares preserves the four headline comparisons. The {len(cells)} occupied cells include {int(cells.loc[cells['size'].lt(10),'size'].sum())} shots in cells with fewer than ten attempts leaguewide.</p>
-{table(['Team','Mix, 7 regions','Mix, 4 ft','Within, 7 regions','Within, 4 ft'], fine_rows)}</section>
-<section id="other-teams"><h2>What if only the other 12 teams set the rates?</h2>
+{table(['Team','Mix, 7 regions','Mix, 4 ft','Within, 7 regions','Within, 4 ft'], fine_rows)}</details>
+<details id="other-teams" class="reading-fold" data-print-open><summary>What if only the other 12 teams set the rates?</summary>
 <p>Each shot gets the average field-goal points scored by the other teams in the same four-foot square and region. When those teams took no shots there, we use their rate in the surrounding region. Across the 13 teams, {sum(t['views']['gridPeers']['fallbackAttempts'] for t in comparisons)} of {len(kept):,} attempts needed that fallback. The baseline also excludes the selected team.</p>
 <p>The chart shows the middle 95% of {DRAWS:,} whole-game resamples for each component. Each draw refits the benchmark and applies the same fallback rule. Each interval describes one team and one component. They are not simultaneous intervals across teams. The axes describe field-goal points per 100 attempts.</p>
 {table(['Team', 'Other teams’ baseline', 'Shot mix (95% range)', 'Within locations (95% range)'], peer_rows)}
-<p><a href="../../#team-mix-map">Explore the 13 teams</a> · <a href="../../explore/data/team-mix-2025.json">Download chart data and intervals</a></p></section>
-{''.join(sections)}<footer><a href="../">Original 2025 study</a> · <a href="../../?season=2025&amp;games=0#team-report">Team explorer</a> · <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/results/data1/cpu/team_regions.csv">Source counts</a> · <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/summary.md">Methods and source limits</a></footer></main></body></html>
+</details>
+<footer class="footer">
+      <div><strong>WNBA Shot Atlas</strong><p>Kevin Yamada · 2025 regular season</p></div>
+      <div class="footer-links">
+        <a href="../../#team-mix-map">Interactive scorecard</a>
+        <a href="../../explore/data/team-mix-2025.json">Chart data</a>
+        <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/results/data1/cpu/team_regions.csv">Source counts</a>
+        <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/summary.md">Methods and source limits</a>
+      </div>
+    </footer></main></body></html>
 '''
     PAGE.parent.mkdir(parents=True, exist_ok=True)
     PAGE.write_text(content, encoding='utf-8', newline='\n')

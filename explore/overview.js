@@ -24,7 +24,7 @@ function takeaway(number, text) {
     return item;
 }
 
-function headlineParts(mix, timing) {
+function headlineParts(mix) {
     const [change] = mix.comparisons;
     const areas = mix.comparisonAreas.filter(area => area.comparison === change.comparison).slice(0, 3);
     const names = ['Near the basket', 'Midrange', 'Threes'];
@@ -60,20 +60,11 @@ function headlineParts(mix, timing) {
     const points = el('ul', null, 'takeaways');
     points.append(takeaway(whole(three.share_after), `of shots are threes now, up from ${whole(three.share_before)}.`),
         takeaway(change.after.toFixed(2), `points on the average shot, up from ${change.before.toFixed(2)}.`));
-    if (timing) {
-        const {Steal: steal, 'Opponent basket': basket} = timing.scopes.both.groups;
-        const quick = group => 100 * group.shots[timing.mainSeconds] / group.starts;
-        points.append(takeaway(Math.round(quick(steal)) + '%', `of possessions after a steal get a shot up within ${timing.mainSeconds} seconds. After a made basket it is ${Math.round(quick(basket))}%.`));
-    }
     return {title, figure, points};
 }
 
-export function headline(target, mix, timing, teams) {
-    const {title, figure, points} = headlineParts(mix, timing);
-    if (teams) {
-        const repeat = Object.fromEntries(teams.repeatability.map(row => [row.measure, row.split_half]));
-        points.append(takeaway(repeat.offence_quality.toFixed(2), `correlation in offensive shot quality between alternating games. Opponents’ shot making repeated less (${repeat.defence_making.toFixed(2)}).`));
-    }
+export function headline(target, mix) {
+    const {title, figure, points} = headlineParts(mix);
     const grid = el('div', null, 'headline-grid');
     grid.append(figure, points);
     target.replaceChildren(title, grid);

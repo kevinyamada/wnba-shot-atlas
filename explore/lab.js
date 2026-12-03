@@ -104,9 +104,11 @@ function scoreboard(data) {
     const section = el('section', null, 'headline');
     const distance = data.methods.find(row => row.method === 'Distance curve');
     const best = data.methods[0];
-    section.append(el('h2', 'Which method predicts best?'),
-        el('p', `Each method learned from three regular seasons and was scored on the next, for ${data.tested[0]} to ${data.tested.at(-1)}: ${count.format(data.attempts)} shots. `
-            + `${best.method} had the lowest error. Nothing moved far from the plain distance curve, at ${distance.brier.toFixed(5)}. In plain words: once you know how far a shot is from the rim, a more detailed map of the court adds very little.`));
+    section.append(el('h2', 'Distance alone was hard to beat'),
+        el('p', `The models predicted ${count.format(data.attempts)} shots from ${data.tested[0]} to ${data.tested.at(-1)}. A more detailed court map added little once the model knew the distance to the basket.`));
+    const scores = el('details', null, 'lab-scores-detail');
+    scores.append(el('summary', 'Compare all 11 model scores'),
+        el('p', `${best.method} had the lowest error. The distance model scored ${distance.brier.toFixed(5)}. Each method trained on three regular seasons and was tested on the next.`));
     const limit = .3;
     const board = el('div', null, 'relative-chart');
     board.id = 'lab-scores';
@@ -130,13 +132,14 @@ function scoreboard(data) {
         line.append(name, track, el('em', row.brier.toFixed(5)));
         board.append(line);
     }
-    section.append(board, el('p', 'Each dot is the change in Brier error against the distance curve, with a 95% range from resampling whole games. Right is better. The number is the Brier error itself, where lower is better. The league rate sits far off the left edge.', 'caption'));
+    scores.append(board, el('p', 'Dots to the right beat the distance model. Lines show 95% ranges from resampling games. The numbers are Brier scores. Lower is better.', 'caption'));
+    section.append(scores);
     return section;
 }
 
 function surfaces(data, rules) {
     const section = el('section', null, 'headline');
-    section.append(el('h2', `What each method predicts for ${data.season}`));
+    section.append(el('h2', `Explore the ${data.season} shot map`));
     const view = el('div', null, 'posterior-view');
     view.id = 'lab-surface';
     const court = el('div', null, 'posterior-court');
@@ -154,9 +157,14 @@ function surfaces(data, rules) {
     const about = el('p', null, 'caption');
     const spot = el('p');
     spot.id = 'lab-spot';
+    spot.setAttribute('aria-live', 'polite');
     const all = el('div');
     all.id = 'lab-spot-all';
-    aside.append(label, about, spot, all);
+    const detail = el('details');
+    const technical = el('p', null, 'caption');
+    technical.id = 'lab-method-detail';
+    detail.append(el('summary', 'Compare methods at this spot'), technical, all);
+    aside.append(label, spot, about, detail);
     view.append(court, aside);
     const grid = {baseline: -rules.rim_from_baseline, midcourt: rules.length / 2 - rules.rim_from_baseline, size: 1, cols: rules.width, rows: rules.length / 2};
     const cols = data.grid.cols;
@@ -169,7 +177,8 @@ function surfaces(data, rules) {
         const squares = Array.from({length: grid.rows * grid.cols}, (_, square) => ({n: 1, value: cell(name, square)}));
         paintCourt(canvas, rules, grid, [rules.eras.at(-1)], palette(), squares, selected, null, 'rate', 1, 1);
         const depth = Math.floor(selected / grid.cols) - 5, lateral = selected % grid.cols - 25;
-        about.textContent = `${plainWords[name] ?? ''} In technical terms: ${data.methods.find(row => row.method === name).description}`.trim();
+        about.textContent = plainWords[name] ?? '';
+        technical.textContent = data.methods.find(row => row.method === name).description;
         spot.textContent = `${depth < 0 ? `${-depth} ft behind the rim` : `${depth} ft forward`}, ${lateral === 0 ? 'in the centre' : `${Math.abs(lateral)} ft ${lateral < 0 ? 'left' : 'right'}`}: ${pct(cell(name, selected))}`;
         all.replaceChildren(table(['At this spot', 'Make chance'], data.methods.map(row => [row.method, pct(cell(row.method, selected))])));
     }
@@ -355,6 +364,27 @@ function ensemble(data) {
     return section;
 }
 
+function fold(section, id) {
+    const details = el('details', null, 'lab-fold');
+    details.id = id;
+    const heading = section.querySelector('h2');
+    const summary = el('summary', heading.textContent);
+    heading.remove();
+    details.append(summary, ...section.childNodes);
+    return details;
+}
+
+function revealLabSection() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target || !$('lab-content').contains(target)) return;
+    for (let node = target; node; node = node.parentElement) {
+        if (node.tagName === 'DETAILS') node.open = true;
+    }
+    requestAnimationFrame(() => target.scrollIntoView());
+}
+
+window.addEventListener('hashchange', revealLabSection);
+
 async function start() {
     const read = name => fetch(new URL(`data/${name}.json?lab=2`, import.meta.url)).then(response => {
         if (!response.ok) throw new Error(`Could not load ${name}`);
@@ -365,15 +395,17 @@ async function start() {
     if (data.manifestSha256 !== index.manifestSha256) throw new Error('The lab results differ from the atlas snapshot');
     const pending = el('p', 'Loading historical forecast errors…');
     pending.id = 'forecast-errors';
-    $('lab-content').replaceChildren(scoreboard(data), surfaces(data, index.court), pending, ensemble(data), structure(data), density(data, index.court));
+    $('lab-content').replaceChildren(scoreboard(data), surfaces(data, index.court), pending,
+        fold(ensemble(data), 'lab-ensemble'), fold(structure(data), 'lab-structure'), fold(density(data, index.court), 'lab-shot-volume'));
     $('lab-content').hidden = false;
     $('lab-status').textContent = '';
     document.body.dataset.ready = 'true';
+    revealLabSection();
     const heldout = await heldoutRequest;
     if (heldout?.manifestSha256 === index.manifestSha256) {
         const section = forecastErrors(heldout);
-        pending.replaceWith(section);
-        if (location.hash === '#forecast-errors') section.scrollIntoView();
+        pending.replaceWith(fold(section, 'forecast-errors'));
+        revealLabSection();
     } else {
         pending.textContent = 'The historical forecast error table could not load. Reload to try again.';
     }

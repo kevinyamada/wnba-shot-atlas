@@ -4,7 +4,7 @@ import { shotChallenge } from './shot-challenge.js?v=2';
 import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=8';
 import { renderStudy } from './study-findings.js?v=6';
 import { shotMix } from './shot-mix.js?v=4';
-import { headline, shooters, ladder, teamReport, teamControl, prediction, teamStory, startPoints } from './overview.js?v=11';
+import { headline, shooters, ladder, teamReport, teamControl, prediction, teamStory, startPoints } from './overview.js?v=12';
 
 const $ = id => document.getElementById(id);
 const controls = ['season', 'team', 'player', 'phase', 'shot-type', 'compare'].map($);
@@ -480,6 +480,10 @@ function renderCourts() {
     const phase = $('phase').value;
     const comparing = model.views.length === 2;
     const normalized = normalizedComparison();
+    const filterScope = [$('phase').selectedOptions[0].textContent];
+    if ($('shot-type').value !== 'all') filterScope.push($('shot-type').selectedOptions[0].textContent);
+    if (comparing) filterScope.push('vs ' + $('compare').selectedOptions[0].textContent);
+    $('filter-scope').textContent = filterScope.join(' · ');
     $('compare-units').hidden = !comparing;
     document.querySelector('[data-metric="share"]').textContent = comparing ? 'Shot frequency' : 'Shot share';
     panels[1].hidden = !comparing;
@@ -704,6 +708,12 @@ async function start() {
     $('total-shots').textContent = `${number.format(total)} recorded attempts`;
     $('season').append(new Option('All seasons', 'all', true, true), ...index.seasons.slice().reverse().map(year => new Option(year, year)));
     $('phase').value = 'all';
+    $('filter-toggle').addEventListener('click', () => {
+        const options = $('filter-options');
+        options.hidden = !options.hidden;
+        $('filter-toggle').setAttribute('aria-expanded', String(!options.hidden));
+        $('filter-toggle').querySelector('strong').textContent = options.hidden ? 'More filters' : 'Hide filters';
+    });
     const grid = index.grid;
     model.lastSquare = Math.floor((1 - grid.baseline) / grid.size) * grid.cols + Math.floor(index.court.width / grid.size / 2);
     model.defaultSquare = model.lastSquare;
@@ -778,13 +788,17 @@ async function start() {
         if (matches(data)) teamMixMap($('team-mix-map'), data);
     }).catch(error => console.warn('The team shot mix chart could not load.', error));
     json('data/heldout-spatial.json').then(data => {
-        if (matches(data)) shotChallenge($('shot-challenge'), data);
+        if (matches(data)) {
+            shotChallenge($('shot-challenge'), data);
+            $('more-challenge').hidden = false;
+            if (['#shot-challenge', '#more-challenge'].includes(location.hash)) reveal();
+        }
     }).catch(error => console.warn('The shot challenge could not load.', error));
     const teamData = json('data/teams.json').catch(() => null);
-    Promise.all([json('data/shot-mix.json'), json('data/shot-timing.json').catch(() => null), teamData]).then(([mix, timing, teams]) => {
+    Promise.all([json('data/shot-mix.json'), teamData]).then(([mix, teams]) => {
         if (!matches(mix)) return;
         const usable = data => data && matches(data) ? data : null;
-        headline($('headline'), mix, usable(timing), usable(teams));
+        headline($('headline'), mix);
         shotMix($('shot-mix'), mix, palette);
         if (!usable(teams)) return;
         extras.teams = teams;

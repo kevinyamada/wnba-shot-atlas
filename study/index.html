@@ -2,45 +2,54 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Where the WNBA shoots | Kevin Yamada</title>
+<title>The 2025 shot study | WNBA Shot Atlas</title>
 <meta name="description" content="Explore 38,535 WNBA shots: the quiet strip inside the arc, the limits of prediction, and what happens after a miss.">
 <link rel="stylesheet" href="../style.css?v=miss-flow-1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b76639'/%3E%3Cpath d='M2 16h28M16 2v28M6 6q20 10 0 20M26 6q-20 10 0 20' fill='none' stroke='%23252c35' stroke-width='1.5'/%3E%3C/svg%3E">
 <script src="../theme.js?v=light-default"></script>
+<link rel="stylesheet" href="../site.css?v=1">
+<script src="../reading.js?v=1" defer></script>
 </head>
-<body>
+<body class="reading">
 <a class="skip" href="#explore">Skip to the court</a>
-<header><span class="site-name">Kevin Yamada · WNBA Shot Atlas</span><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">☾</button></header>
+<header class="masthead">
+    <div class="masthead-inner">
+      <span class="brand"><span class="brand-ball" aria-hidden="true"></span>WNBA Shot Atlas</span>
+      <nav class="tabs" aria-label="Sections">
+        <a href="../">Atlas</a>
+        <a href="../#matchup-scout">Opponent scout</a>
+        <a href="../lab/">Methods lab</a>
+      </nav>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾</button>
+    </div>
+  </header>
 <main>
 <section class="intro">
-<p class="kicker">2025 WNBA season</p><h1>Where the WNBA shoots</h1>
-<p class="lede">I mapped 38,535 shots to see where players shoot, where they score, and how much a model can tell us beyond distance from the basket.</p>
-<p class="byline">By Kevin Yamada · University of Toronto · Updated November 17, 2026</p>
+<h1>The 2025 shot study</h1>
+<p class="lede">I mapped 38,535 regular season shots to see where players scored, how well distance predicted a make, and what happened after a miss.</p>
 </section>
 <section id="explore" class="explore" aria-labelledby="explore-title">
-<div class="section-label"><span>The shot map</span><span>38,535 attempts · 286 games</span></div>
-<h2 id="explore-title">Where are the shots?</h2>
-<p>Hover or tap a square to see who scored there. Try a team, change the size of the squares, or compare the observed shooting rates with the model’s estimates.</p>
+<h2 id="explore-title">The shot map</h2>
+<p>Pick a square to see who scored there. Change the colour to compare actual shooting with the model’s estimate.</p>
 <div class="controls"><label>Colour by<select id="metric"><option value="attempts">Shot frequency</option><option value="rate">Observed make rate</option><option value="gp">Bayesian make probability</option><option value="uncertainty">Bayesian uncertainty</option></select></label><label>Team<select id="team"><option value="all">Whole league</option></select></label><label>Cell size<select id="size"><option value="1">1 foot</option><option value="2" selected>2 feet</option><option value="4">4 feet</option></select></label></div>
 <div class="court-layout">
 <div class="court-wrap"><svg id="court" viewBox="-8 -8 516 486" tabindex="0" role="img" aria-label="Interactive WNBA shot chart. Use arrow keys to explore squares, or hover and tap."></svg><div class="legend"><span id="legend-low">Fewer</span><span class="ramp" id="ramp"></span><span id="legend-high">More</span></div><p id="map-note" class="caption"></p></div>
-<aside id="cell-info" aria-live="polite"><p class="kicker">A closer look</p><h3 id="cell-title">Pick a square.</h3><p id="cell-location">Hover, tap, or use the arrow keys on the court.</p><div class="cell-stats"><div><b id="cell-n">Not available</b><span>Attempts</span></div><div><b id="cell-k">Not available</b><span>Makes</span></div><div><b id="cell-points">Not available</b><span>FG points</span></div></div><p id="cell-rate"></p><p class="leader-label">Most field goal points in this square</p><ol id="leaders"></ol><p id="cell-caution" class="caption">Scoring totals measure volume as well as accuracy.</p><button type="button" id="unpin" hidden>Clear selection</button></aside>
+<aside id="cell-info" aria-live="polite"><h3 id="cell-title">Pick a square.</h3><p id="cell-location">Hover, tap, or use the arrow keys on the court.</p><div class="cell-stats"><div><b id="cell-n">Not available</b><span>Attempts</span></div><div><b id="cell-k">Not available</b><span>Makes</span></div><div><b id="cell-points">Not available</b><span>FG points</span></div></div><p id="cell-rate"></p><p class="leader-label">Most field goal points in this square</p><ol id="leaders"></ol><p id="cell-caution" class="caption">Scoring totals measure volume as well as accuracy.</p><button type="button" id="unpin" hidden>Clear selection</button></aside>
 </div>
-<p class="caption">38,441 attempts fit on this half court. Another 94 longer attempts are included in the season totals. Free throws are excluded.</p>
+<p class="caption">Across 286 regular season games, 38,441 attempts fit on this half court. The season totals include 94 longer shots. Free throws are excluded.</p>
 <details><summary>What is counted in the map?</summary><p>The map uses recorded regular season shots, with coordinates in whole feet. It includes eight games where some player attempt counts disagree with the supplied box scores; prediction comparisons exclude those games. Team totals agree. Tied scoring leaders are shown together.</p><p>The Bayesian map uses a league reference player and average training context. It shows a fitted probability at each square’s centre, rather than a team’s observed make rate or a ranking of player skill. Striped squares in the observed rate view have fewer than 20 attempts.</p></details>
 <noscript><p>JavaScript is needed for the interactive charts. The full results are available in the methods link at the bottom of this page.</p></noscript><p id="load-error" hidden>Unable to load the charts. Please reload, or use the methods link at the bottom of this page.</p>
 </section>
 <section class="band-story" aria-labelledby="band-title">
-<div><p class="kicker">The three point line</p><h2 id="band-title">A quiet strip just inside the arc</h2><p>Attempts cluster outside the three point line, leaving a much quieter strip just inside it.</p><p class="finding"><strong>8×</strong><span>as many shots per square foot just outside the line</span></p><p class="caption">Comparing the two foot bands on either side of the line. This is a pattern in shot selection; it does not establish why players chose those spots.</p></div>
+<div><h2 id="band-title">A quiet strip just inside the arc</h2><p class="finding"><strong>8×</strong><span>as many shots per square foot just outside the line</span></p><p class="caption">Comparing the two foot bands on either side of the line. This is a pattern in shot selection; it does not establish why players chose those spots.</p></div>
 <figure><svg id="band" viewBox="0 0 480 320" role="img" aria-label="Shots per square foot are much lower just inside the three point line than just outside it"></svg><figcaption>Negative distances are inside the line; positive distances are outside.</figcaption></figure>
 <details class="band-details"><summary>Counts, uncertainty and band boundaries</summary><p>The two foot comparison uses 508 attempts inside and 4,380 outside, adjusted for the area of each band. The density ratio is 7.97; its 95% game bootstrap interval is 7.25 to 8.82, using 2,000 resamples.</p><p>The ratio uses −2 ≤ distance &lt; 0 inside and 0 &lt; distance ≤ 2 outside. The chart’s one foot bars include their lower endpoint and exclude their upper endpoint. The 140 shots exactly on the line enter the first outside bar; the 374 exactly two feet outside enter the third bar. For that reason, the first two outside bars do not sum to the ratio’s outside count. Whole foot coordinates also limit how precisely these bands can be interpreted.</p></details>
 </section>
 <section id="models" aria-labelledby="models-title">
-<p class="kicker">Predicting a make</p>
+
 <h2 id="models-title">Distance alone is hard to beat</h2>
-<p>Take two shots from 15 feet away. A model that uses only distance gives them the same chance of going in. Other models can take into account where on the court a shot came from, who took it, or the game situation.</p>
-<p>On 5,626 shots from late in the season, averaging five models’ predictions reduced prediction error by <strong>about 0.7%</strong> compared with using distance alone. The playoff results were too close to call.</p>
-<p>Distance also gave the best predictions in two of the three tests on parts of the court the models hadn’t seen. A model that uses nearby shots had a small lead in the third. I’d start with distance and look for a clearer gain in another season before relying on a more complicated model.</p>
+<p>On 5,626 shots late in the season, averaging five models reduced prediction error by <strong>about 0.7%</strong> compared with using distance alone. The playoff results were too close to call.</p>
+<p>Distance also gave the best predictions in two of three tests on parts of the court the models hadn’t seen. A model that uses nearby shots had a small lead in the third.</p>
 <details id="model-details">
 <summary>Compare predictions across games</summary>
 <div class="results-head"><label>Games to compare<select id="evaluation"><option value="validation">Model selection · Aug 10 to 26</option><option value="test" selected>Later games · Aug 27 to Sep 11</option><option value="playoffs">Playoffs</option></select></label></div>
@@ -67,7 +76,7 @@
 </details>
 </section>
 <section id="possession-value" aria-labelledby="possession-title">
-<p class="kicker">After the shot</p><h2 id="possession-title">A miss doesn’t always end the chance</h2>
+<h2 id="possession-title">A miss doesn’t always end the chance</h2>
 <p>Some misses lead to another scoring opportunity. The event records let us follow ordinary play through offensive rebounds and free throws until the team’s turn ends.</p>
 <div class="controls"><label>Games<select id="possession-period"><option value="test">Later games · Aug 27 to Sep 11</option><option value="playoffs">Playoffs</option><option value="validation">Model selection · Aug 10 to 26</option></select></label></div>
 <figure class="miss-flow" id="miss-flow" aria-label="Where the ball went after a missed shot">
@@ -107,6 +116,12 @@
 </div></details>
 </section>
 <section class="ending"><h2>What would move this forward?</h2><p>A new WNBA season would allow a fresh prediction test. To value passes and movement, the next dataset would also need to record where those actions start and end. Those locations are missing from this archive.</p><p class="caption">Every basketball observation here comes from the supplied Data (1).zip. The study is exploratory; it does not measure defensive pressure or assign causal player credit.</p></section>
-<footer id="resources"><p class="kicker">Code, methods and further reading</p><div class="resource-links"><a href="../">Explore 1997 to 2026</a><a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/summary.md">Full methods &amp; results</a><a href="../meeting/">Meeting walkthrough</a></div><p>The full report includes source checks, equations, model settings, references and compute records.</p><p>Kevin Yamada · University of Toronto</p></footer>
+<footer class="footer" id="resources">
+      <div><strong>WNBA Shot Atlas</strong><p>Kevin Yamada · University of Toronto · Original 2025 archive</p></div>
+      <div class="footer-links">
+        <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/summary.md">Full methods and results</a>
+        <a href="../meeting/">Meeting notes</a>
+      </div>
+    </footer>
 </main><script src="../app.js?v=miss-flow-1"></script><script data-source="../assets/recovery.json" src="../recovery.js?v=article-1"></script>
 </body></html>
