@@ -1,0 +1,16 @@
+#personnel .personnel-body { max-width: 63rem; }
+#personnel .personnel-finding { font: 500 clamp(1.35rem,2.1vw,1.85rem)/1.27 var(--serif); margin: .9rem 0 .55rem; }
+#personnel .personnel-bars { max-width: 30rem; display: grid; gap: .4rem; margin: .8rem 0; }
+#personnel .personnel-line { display: grid; grid-template-columns: 4.4rem minmax(3rem,1fr) 3.5rem; gap: .45rem; align-items: center; font: 600 .92rem/1.4 var(--sans); }
+#personnel .personnel-line strong { text-align: right; font-variant-numeric: tabular-nums; }
+#personnel .personnel-track { position: relative; height: .72rem; background: var(--wash); }
+#personnel .personnel-track::after { content: ''; position: absolute; left: 50%; inset-block: -.1rem; border-left: 1px solid var(--muted); }
+#personnel .personnel-track i { position: absolute; top: 0; bottom: 0; }
+#personnel .personnel-track .above { left: 50%; background: #21669e; }
+#personnel .personnel-track .below { right: 50%; background: #ab4b1c; }
+[data-theme=dark] #personnel .personnel-track .above { background: #a4cfff; }
+[data-theme=dark] #personnel .personnel-track .below { background: #efad81; }
+#personnel .ws-totals { max-width: 26rem; }
+#personnel table { width: 100%; font-variant-numeric: tabular-nums; }
+#personnel caption { text-align: left; font-weight: 650; margin: .5rem 0; }
+#personnel .table-scroll { overflow-x: auto; }

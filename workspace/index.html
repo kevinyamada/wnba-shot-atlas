@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Shot workspace | WNBA Shot Atlas</title>
+  <link rel="stylesheet" href="../explore/atlas.css?v=30">
+  <link rel="stylesheet" href="../site.css?v=1">
+  <link rel="stylesheet" href="workspace.css?v=1">
+  <link rel="stylesheet" href="court.css?v=1">
+  <link rel="stylesheet" href="personnel.css?v=1">
+  <script src="../theme.js?v=light-default"></script>
+  <script type="module" src="workspace.js?v=1"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to the court</a>
+  <header class="masthead"><div class="masthead-inner">
+    <span class="brand"><span class="brand-ball" aria-hidden="true"></span>WNBA Shot Atlas</span>
+    <nav class="tabs" aria-label="Sections"><a href="../">Atlas</a><a href="./" aria-current="page">Shot workspace</a><a href="../#matchup-scout">Opponent scout</a><a href="../lab/">Methods lab</a></nav>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">☾</button>
+  </div></header>
+  <main class="page" id="workspace">
+    <div class="ws-intro"><div><h1>Shot workspace</h1><p>Scout a team, compare games, or bring your own shot chart.</p></div>
+      <button type="button" id="open-files" class="primary">Open team data</button></div>
+    <section class="importer" id="importer" aria-label="Open team data" hidden>
+      <div id="drop-area"><label for="local-files">Choose CSV or CSV.GZ files</label><input type="file" id="local-files" accept=".csv,.gz,.tsv" multiple>
+        <p>Or drop files here. Your files stay in this browser tab.</p></div>
+      <div id="mapping" hidden><h2>Match the columns</h2>
+        <p id="file-info"></p><div class="fields" id="mapping-fields"></div>
+        <div class="fields">
+          <label>Coordinates<select id="coords"><option value="feet">Feet from the attacking basket</option><option value="tenths">Tenths of a foot from the basket</option><option value="espn">ESPN raw court coordinates</option><option value="baseline">Feet from left sideline and attacking baseline</option><option value="metres">Metres from the attacking basket</option></select></label>
+          <label>Season if missing<input id="fallback-year" type="number" min="1997" max="2100"></label>
+          <label>Games if missing<select id="fallback-phase"><option value="unknown">Unclassified</option><option value="regular">Regular season</option><option value="playoffs">Playoffs</option><option value="practice">Practice</option><option value="allstar">All Star</option></select></label>
+        </div>
+        <label class="ws-check"><input type="checkbox" id="complete-turns">This file records every possession, including turns without a shot.</label>
+        <p id="preview-text" role="status"></p><canvas id="import-preview" width="330" height="160" role="img" aria-label="Preview of mapped shot locations"></canvas>
+        <button type="button" id="apply-file" class="primary">Use this file</button> <button type="button" id="skip-file">Skip file</button>
+      </div>
+      <p id="import-status" role="status"></p><button type="button" id="close-import">Close</button>
+    </section>
+    <form class="ws-filters" id="filters" aria-label="Shot filters">
+      <div class="fields top-fields">
+        <label>Data<select id="feed"><option value="espn">ESPN via wehoop</option><option value="wnba">WNBA Stats via wehoop</option><option value="private">My team data</option></select></label>
+        <label>From<select id="from"></select></label><label>Through<select id="to"></select></label>
+        <label>Team<select id="team"></select></label><label>Player<select id="player"></select></label>
+      </div>
+      <div class="filter-actions"><button type="button" id="all-years">All seasons</button><button type="button" id="clear">Clear filters</button><button type="button" id="forget" hidden>Clear team files</button></div>
+      <details id="additional"><summary>Game and shot filters</summary><div class="fields">
+        <label>Games<select id="phase"></select></label>
+        <label>Whose shots<select id="side"><option value="off">Shots taken</option><option value="def">Shots allowed</option></select></label>
+        <label>Shot value<select id="value"><option value="">All field goals</option><option value="2">Two pointers</option><option value="3">Three pointers</option><option value="0">Value unknown</option></select></label>
+        <label>Shot category<select id="category"></select></label>
+        <label>Period<select id="quarter"></select></label>
+        <label id="tag-field" hidden>Team tag<select id="tag"></select></label>
+      </div><div class="checks">
+        <label class="ws-check"><input type="checkbox" id="stars">Include All Star games</label>
+        <label class="ws-check"><input type="checkbox" id="infer">Use location for shots with no recorded two or three point label</label>
+      </div><p class="caption">WNBA Stats covers 1997 to 2026. ESPN covers 2002 to 2026. Each view uses one source because both providers record many of the same games.</p></details>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="results" aria-label="Shot results" hidden>
+      <div class="ws-totals" id="totals"></div>
+      <p id="scope-note" class="caption"></p>
+      <div class="ws-layout">
+        <div class="ws-plot">
+          <div class="fields views">
+            <label>Colour by<select id="metric"><option value="share">Share of shots</option><option value="count">Attempts</option><option value="fg">Make rate</option><option value="pps">Points per shot</option><option value="diff">Make rate vs comparison</option></select></label>
+            <label>Compare with<select id="comparison"><option value="peers">League under the same filters</option><option value="people">Another team or player</option><option value="recent">Last 10 games vs earlier games</option><option value="years">Another range of years</option></select></label>
+            <label>Show comparison<select id="layout"><option value="single">One court</option><option value="side">Side by side</option><option value="overlay">Difference on one court</option></select></label>
+            <label class="other-field" hidden>Comparison team<select id="other-team"></select></label><label class="other-field" hidden>Comparison player<select id="other-player"></select></label>
+            <label class="ref-field" hidden>Compare from<select id="ref-from"></select></label><label class="ref-field" hidden>Through<select id="ref-to"></select></label>
+          </div>
+          <details id="display"><summary>Court settings</summary><div class="fields">
+            <label>Show<select id="marks"><option value="grid">Grid</option><option value="shots">Makes and misses</option></select></label>
+            <label>Cell size<select id="size"><option value="1">1 ft</option><option value="2" selected>2 ft</option><option value="3">3 ft</option><option value="4">4 ft</option><option value="5">5 ft</option></select></label>
+            <label>Minimum attempts per cell<input id="minimum" type="number" value="1" min="1" step="1"></label>
+            <label>Court<select id="court-size"><option value="half">Half court</option><option value="full">Full court</option></select></label>
+          </div><label class="ws-check"><input type="checkbox" id="show-unknown">Show unlocated shots beside the court</label></details>
+          <div class="ws-court"><canvas id="court" tabindex="0" role="img" aria-label="Shot map. Use arrow keys to explore cells."></canvas></div>
+          <p id="scale" class="caption"></p>
+          <button type="button" id="unknown" hidden></button>
+          <p id="cell-info" aria-live="polite"></p>
+        </div>
+        <aside><h2 id="finding">Where the shots came from</h2><p id="comparison-note"></p>
+          <div class="table-scroll"><table id="zones"><caption>Court areas</caption><thead><tr><th>Area</th><th>Shots</th><th>Share</th><th>FG%</th><th>Pts / shot</th><th id="bench-label">League FG%</th></tr></thead><tbody></tbody></table></div>
+          <p id="turn-note" class="caption" hidden></p>
+        </aside>
+      </div>
+      <details id="log"><summary>Shots behind this selection</summary>
+        <p id="log-context"></p><button type="button" id="clear-spot" hidden>Show the full selection</button>
+        <div class="table-scroll"><table><thead><tr><th>Game</th><th>Player</th><th>Period</th><th>Shot</th><th>Result</th><th>Film</th></tr></thead><tbody id="shot-rows"></tbody></table></div>
+        <div class="filter-actions"><button type="button" id="previous">Previous</button><span id="page-count"></span><button type="button" id="next">Next</button></div>
+      </details>
+    </section>
+    <section id="coach" aria-label="Play decisions"></section>
+    <section id="personnel" aria-label="Player contribution and rookies"></section>
+    <footer class="footer"><div>WNBA Shot Atlas<p>Kevin Yamada · ESPN and WNBA Stats via wehoop</p></div><div class="footer-links"><a href="../">Back to the atlas</a><a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/public_atlas/README.md">Data sources and methods</a></div></footer>
+  </main>
+</body>
+</html>

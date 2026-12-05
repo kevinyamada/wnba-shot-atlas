@@ -89,6 +89,10 @@ p { margin: 0; }
 .intro p { color: var(--muted); margin-top: .65rem; }
 .source-credit { font-size: .825rem; text-align: right; white-space: nowrap; }
 .source-credit strong { color: var(--ink); font-weight: 650; }
+.workspace-entry { display:inline-block; margin:0 0 .85rem; color:var(--deep); font-weight:650; text-underline-offset:.18em; }
+.season-field { min-width:0; }
+.year-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin-top:.4rem; }
+.year-range[hidden] { display:none; }
 .filter-bar { display: grid; grid-template-columns: .72fr 1.1fr 1.15fr 1.25fr 1fr .82fr; gap: .65rem; padding: .9rem; background: var(--surface); border: 1px solid var(--line); border-radius: .6rem; }
 label { display: grid; gap: .35rem; min-width: 0; font-size: .875rem; font-weight: 600; }
 select { width: 100%; min-height: 42px; padding: .45rem 1.8rem .45rem .65rem; border: 1px solid var(--line); border-radius: .25rem; background: var(--surface); text-overflow: ellipsis; font-weight: 450; }
@@ -681,6 +685,15 @@ th:first-child, td:first-child { text-align: left; }
 .filter-options { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem .8rem; padding-top:.6rem; border-top:1px solid var(--line); }
 .topic-group { margin:0; padding:0; border:0; border-top:1px solid var(--line); }
 .topic-group > summary, .lab-fold > summary { padding:.85rem 0; color:var(--deep); font:650 1.05rem/1.4 var(--sans); }
+.season-mix { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap:.5rem 2rem; }
+.season-mix-column { max-width:38rem; }
+.season-mix-column table { width:100%; }
+.season-mix-column th, .season-mix-column td { padding:.45rem .25rem; }
+.season-mix-column th:first-child { text-align:left; }
+.season-mix-column td, .season-mix-column th:not(:first-child) { text-align:right; }
+.season-mix-track { display:inline-block; width:clamp(1.25rem,5vw,4.5rem); height:.4rem; background:var(--line); vertical-align:middle; margin-right:.4rem; }
+.season-mix-track i { display:block; height:100%; background:var(--deep); }
+.season-mix-column td:nth-child(2) { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .topic-questions { margin:0 0 .7rem .45rem; padding-left:1rem; border-left:2px solid var(--line); }
 .topic-questions > .more { margin:0; }
 .topic-questions > .more > summary { padding:.63rem 0; font-size:.97rem; }

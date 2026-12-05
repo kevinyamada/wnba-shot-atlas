@@ -248,7 +248,25 @@ export function matchupScout(section, load, paintArea) {
             document.body.classList.remove('printing-scout');
         }
     });
-    const initial = () => open(saved() || {year:'2026'}, true);
-    window.addEventListener('hashchange',() => { if (location.hash.startsWith('#matchup-scout/')) initial(); });
-    initial();
+    const years = Array.from(season.options, opt => Number(opt.value));
+    let first = true;
+    const showLink = () => {
+        const state = saved();
+        if (state) open(state, true);
+    };
+    window.addEventListener('hashchange', showLink);
+    return period => {
+        const shared = first ? saved() : null;
+        first = false;
+        const year = period.years.filter(y => years.includes(y)).at(-1);
+        if (shared || year) {
+            open(shared || {year: String(year), us: us.value, them: them.value, side}, !!shared || location.hash === '#matchup-scout');
+        } else {
+            ++version;
+            board.hidden = true;
+            result.hidden = true;
+            find('.scout-retry').hidden = true;
+            status.textContent = 'Matchup scouting covers the 2025 and 2026 regular seasons.';
+        }
+    };
 }

@@ -1,10 +1,12 @@
-import { matchupScout } from './matchup-scout.js?v=3';
+import {franchiseView} from './franchises.js?v=1';
+import { matchupScout } from './matchup-scout.js?v=4';
 import { teamMixMap } from './team-mix-map.js?v=2';
-import { shotChallenge } from './shot-challenge.js?v=2';
+import { shotChallenge } from './shot-challenge.js?v=3';
 import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=8';
-import { renderStudy } from './study-findings.js?v=6';
-import { shotMix } from './shot-mix.js?v=4';
-import { headline, shooters, ladder, teamReport, teamControl, prediction, teamStory, startPoints } from './overview.js?v=12';
+import { renderStudy } from './study-findings.js?v=7';
+import { seasonPlaySelection, showSeasonStarts } from './season-plays.js?v=1';
+import { shotMix } from './shot-mix.js?v=5';
+import { headline, selectedShotMix, shooters, ladder, teamReport, teamControl, prediction, teamStory, startPoints } from './overview.js?v=13';
 
 const $ = id => document.getElementById(id);
 const controls = ['season', 'team', 'player', 'phase', 'shot-type', 'compare'].map($);
@@ -13,7 +15,11 @@ const number = new Intl.NumberFormat('en-CA', {maximumFractionDigits: 0});
 const percent = new Intl.NumberFormat('en-CA', {style: 'percent', maximumFractionDigits: 1});
 const decimal = new Intl.NumberFormat('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const dataRelease = 'r12';
-const extras = {teams: null, shooters: null, possessions: null};
+const extras = {teams: null, shooters: null, possessions: null, mix: null};
+const seasonViews = new Set();
+let renderedPeriod, lastRange;
+const possessionViews = new Set();
+let possessionKey, possessionSelection, seasonalPlays;
 const sampleFloor = 12;
 const mappedAreas = 5;
 const metricNames = {share: 'Shot share', per100: 'Attempts per 100 shots', attempts: 'Attempts',
@@ -38,13 +44,78 @@ function seasonData(year) {
     const allowed = model.side === 'allowed' && year !== 'prediction';
     const key = allowed ? `against-${year}` : String(year);
     if (!cache.has(key)) {
-        const promise = json(`data/${key}.json`).catch(error => {
+        const historic = year === 'all' ? json('data/' + (allowed ? 'against-' : '') + '2002.json') : null;
+        const promise = Promise.all([json(`data/${key}.json`), historic]).then(([pack,old]) =>
+            year === 'prediction' ? pack : franchiseView(pack,year,old)).catch(error => {
             cache.delete(key);
             throw error;
         });
         cache.set(key, promise);
     }
     return cache.get(key);
+}
+
+function selectedYears() {
+    const from = Number($('range-from').value), to = Number($('range-to').value);
+    return index.seasons.filter(year => year >= from && year <= to);
+}
+
+function rangeData(years) {
+    if (years.length === 1) return seasonData(years[0]);
+    const label = years[0] + ' to ' + years.at(-1);
+    const key = model.side + ':' + label;
+    if (lastRange?.key === key) return lastRange.result;
+    const all = years.length === index.seasons.length;
+    const result = all ? seasonData('all').then(pack => ({...pack, season: label, years})) :
+        Promise.all(years.map(seasonData)).then(packs => {
+            const players = {}, names = new Map();
+            for (const pack of packs) {
+                Object.assign(players, pack.players);
+                for (const [id, name] of Object.entries(pack.teams)) {
+                    if (!names.has(id)) names.set(id, new Set());
+                    names.get(id).add(name);
+                }
+            }
+            const teams = Object.fromEntries([...names].map(([id, labels]) => [id, [...labels].join(' / ')]));
+            return {season: label, years, teams, players, against: packs[0].against, rows: packs.flatMap(pack => pack.rows)};
+        });
+    lastRange = {key, result};
+    result.catch(() => { if (lastRange?.result === result) lastRange = null; });
+    return result;
+}
+
+function currentPeriod() {
+    const entry = model.views[0].entry;
+    return {label: yearName(entry.season), years: entry.years || (entry.season === 'all' ? index.seasons : [entry.season]), all: entry.season === 'all'};
+}
+
+function followSeason(update) {
+    seasonViews.add(update);
+    update(currentPeriod());
+}
+
+function syncPossessionViews() {
+    if (!seasonalPlays || !model.views.length) return;
+    const period = {...currentPeriod(),phase:$('phase').value};
+    const key = period.label + '|' + period.phase + '|' + period.all;
+    if (possessionKey === key) return;
+    possessionKey = key;
+    possessionSelection = seasonPlaySelection(seasonalPlays, period);
+    for (const update of possessionViews) update(possessionSelection);
+}
+
+function followPossessionScope(update) {
+    possessionViews.add(update);
+    update(possessionSelection || null);
+}
+
+function renderHeadline() {
+    if (!model.views.length) return;
+    const filters = searchFilters();
+    const historical = currentPeriod().all && model.views.length === 1 && model.side === 'taken' && Object.values(filters).every(v => v === 'all');
+    if (!historical) selectedShotMix($('headline'), model.views, selectionLabel(filters));
+    else if (extras.mix) headline($('headline'), extras.mix);
+    else $('headline').hidden = true;
 }
 
 function options(select, first, items, selected) {
@@ -60,6 +131,10 @@ function shareLink() {
     link.search = '';
     for (const [id, name, unset] of linkNames) {
         if ($(id).value !== unset) link.searchParams.set(name, $(id).value);
+    }
+    if ($('season').value === 'range') {
+        link.searchParams.set('from', $('range-from').value);
+        link.searchParams.set('to', $('range-to').value);
     }
     if (model.side !== 'taken') link.searchParams.set('side', model.side);
     if (model.metric !== 'share') link.searchParams.set('colour', model.metric);
@@ -97,6 +172,14 @@ function openLink() {
     options($('compare'), 'No comparison', [...index.seasons.map(year => [String(year), year]), ['prediction', '2027 prediction']], wanted.get('compare'));
     for (const [id, name] of linkNames.filter(([id]) => ['season', 'phase', 'shot-type'].includes(id))) {
         if ([...$(id).options].some(option => option.value === wanted.get(name))) $(id).value = wanted.get(name);
+    }
+    if ($('season').value === 'range' || (!wanted.has('season') && wanted.has('from') && wanted.has('to'))) {
+        const from = Number(wanted.get('from')), to = Number(wanted.get('to'));
+        if (index.seasons.includes(from) && index.seasons.includes(to) && from <= to) {
+            $('season').value = 'range';
+            $('range-from').value = String(from);
+            $('range-to').value = String(to);
+        } else $('season').value = 'all';
     }
     return {team: wanted.get('team') ?? 'all', player: wanted.get('player') ?? 'all'};
 }
@@ -220,8 +303,8 @@ function areaDescription() {
         const notes = ['Within 4 ft of the rim', 'From 4 ft to 10 ft from the rim', 'Inside the line, 10 ft or more from the rim',
             'Outside the line beside the basket', 'Outside the line farther up the court',
             'Past the half court line. Not drawn on this court', 'No usable location in the source. Not drawn on this court'];
-        const pooled = value >= 2 && value < mappedAreas && model.views[0]?.entry.season === 'all';
-        return {title: index.zones[value], description: notes[value] + (pooled ? '. The outline uses the current line.' : '')};
+        const pooled = value >= 2 && value < mappedAreas && model.views[0]?.era.length > 1;
+        return {title: index.zones[value], description: notes[value] + (pooled ? '. The outline uses the latest line in this selection.' : '')};
     }
     const {cols, size, baseline, midcourt} = index.grid;
     const side = value % cols * size - index.court.width / 2;
@@ -492,17 +575,19 @@ function renderCourts() {
         const panel = panels[i];
         panel.querySelector('[data-year]').textContent = yearName(entry.season);
         panel.querySelector('[data-arc]').textContent = entry.season === 'all'
-            ? `${index.seasons.at(0)} to ${index.seasons.at(-1)}` : `Arc ${era[0].arc_label}`;
+            ? `${index.seasons.at(0)} to ${index.seasons.at(-1)}`  : era.length === 1 ? `Arc ${era[0].arc_label}` : 'Arc changed during this range';
         const key = panel.querySelector('[data-era-key]');
         key.replaceChildren(...era.map(rule => {
             const marker = document.createElement('span');
             marker.className = 'era-marker';
             marker.dataset.era = rule.id;
-            marker.textContent = `${rule.first_season} to ${rule.last_season} · ${rule.arc_label}`;
+            const start = Math.max(rule.first_season, entry.years?.[0] ?? rule.first_season);
+            const end = Math.min(rule.last_season, entry.years?.at(-1) ?? rule.last_season);
+            marker.textContent = (start === end ? start : start + ' to ' + end) + ' · ' + rule.arc_label;
             if (rule.arc_only) marker.title = 'The early arc is shown only in front of the rim';
             return marker;
         }));
-        key.hidden = entry.season !== 'all';
+        key.hidden = entry.season !== 'all' && era.length === 1;
         panel.querySelector('[data-total=n]').textContent = number.format(data.total.n);
         panel.querySelector('[data-total=rate]').textContent = format(value(data.total, data.total, 'rate'), 'rate');
         panel.querySelector('[data-points-label]').textContent = normalized ? 'Points per 100 shots' : 'Points';
@@ -598,24 +683,46 @@ function refreshArea() {
 async function refresh(opening = {}) {
     const version = ++selectionVersion;
     $('example-note').hidden = true;
-    const primary = $('season').value === 'all' ? 'all' : Number($('season').value);
+    const isRange = $('season').value === 'range';
+    $('year-range').hidden = !isRange;
+    const range = isRange ? selectedYears() : null;
+    const primary = isRange ? (range.length === 1 ? range[0] : 'range') : $('season').value === 'all' ? 'all' : Number($('season').value);
     const compare = $('compare').value;
     const other = compare === 'prediction' ? 'prediction' : Number(compare);
     const years = compare === 'off' || other === primary ? [primary] : [primary, other];
     options($('compare'), 'No comparison', [...index.seasons.filter(y => y !== primary).map(y => [String(y), y]), ['prediction', '2027 prediction']], compare);
     $('load-state').textContent = 'Loading selected games…';
     try {
-        const seasons = await Promise.all(years.map(seasonData));
+        const seasons = await Promise.all(years.map(year => year === 'range' ? rangeData(range) : seasonData(year)));
         if (version !== selectionVersion) return;
         filtersFor(seasons.filter(entry => !entry.prediction), {...searchFilters(), ...opening});
-        model.views = seasons.map(entry => ({entry, era: entry.season === 'all' ? index.court.eras : index.court.eras.filter(era => era.id === entry.court)}));
+        model.views = seasons.map(entry => ({entry, era: entry.season === 'all' ? index.court.eras : index.court.eras.filter(era =>
+            entry.years ? entry.years.some(year => year >= era.first_season && year <= era.last_season) : era.id === entry.court)}));
         $('atlas-content').hidden = false;
         model.hover = [];
         panels.forEach(panel => { panel.querySelector('.court-hover').hidden = true; });
         refreshArea();
         renderCoverage();
         renderTypes(seasons[0], searchFilters());
+        renderHeadline();
         renderTeam();
+        const period = currentPeriod();
+        const workspace = new URL($('open-workspace').getAttribute('href').split('?')[0], location.href);
+        workspace.searchParams.set('feed', period.years[0] < 2002 ? 'wnba' : 'espn');
+        if ($('team').value !== 'all') workspace.searchParams.set('teamName', $('team').selectedOptions[0].textContent);
+        if ($('player').value !== 'all') workspace.searchParams.set('playerName', $('player').selectedOptions[0].textContent);
+        if (model.side === 'allowed') workspace.searchParams.set('side', 'def');
+        if (!period.all) {
+            workspace.searchParams.set('from', period.years[0]);
+            workspace.searchParams.set('to', period.years.at(-1));
+        }
+        if ($('phase').value !== 'all') workspace.searchParams.set('phase', $('phase').value === '1' ? 'playoffs' : 'regular');
+        $('open-workspace').href = workspace.href;
+        if (period.label !== renderedPeriod) {
+            renderedPeriod = period.label;
+            for (const update of seasonViews) update(period);
+        }
+        syncPossessionViews();
         $('load-state').textContent = '';
         document.body.dataset.ready = 'true';
     } catch (error) {
@@ -679,8 +786,10 @@ function bindCourt(panel, i) {
 }
 
 function renderTeam() {
-    if (!extras.teams) return;
-    teamReport($('team-report'), extras.teams, extras.shooters, {season: $('season').value, team: $('team').value, pick(team, year) {
+    if (!extras.teams || !model.views.length) return;
+    const period = currentPeriod();
+    const lastYear = period.years.filter(year => extras.teams.seasons[year]).at(-1);
+    teamReport($('team-report'), extras.teams, extras.shooters, {season: period.all ? 'all' : lastYear, range: !period.all && period.years.length > 1 ? period.label : '', team: $('team').value, pick(team, year) {
         if (team !== 'all' && $('season').value === 'all') $('season').value = year;
         $('team').value = String(team);
         $('player').value = 'all';
@@ -706,7 +815,18 @@ async function start() {
     }).catch(error => console.warn(error));
     const total = index.coverage.reduce((sum, row) => sum + row.regular.attempts + row.playoffs.attempts, 0);
     $('total-shots').textContent = `${number.format(total)} recorded attempts`;
-    $('season').append(new Option('All seasons', 'all', true, true), ...index.seasons.slice().reverse().map(year => new Option(year, year)));
+    $('season').append(new Option('All seasons', 'all', true, true), new Option('Choose a range', 'range'), ...index.seasons.slice().reverse().map(year => new Option(year, year)));
+    for (const id of ['range-from', 'range-to']) {
+        const select = $(id);
+        select.append(...index.seasons.map(year => new Option(year, year)));
+        select.value = String(id === 'range-from' ? 2011 : 2025);
+        select.addEventListener('change', () => {
+            if (Number($('range-from').value) > Number($('range-to').value)) {
+                $(id === 'range-from' ? 'range-to' : 'range-from').value = select.value;
+            }
+            refresh();
+        });
+    }
     $('phase').value = 'all';
     $('filter-toggle').addEventListener('click', () => {
         const options = $('filter-options');
@@ -774,7 +894,7 @@ async function start() {
     await refresh(openLink());
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
     const matches = data => data.manifestSha256 === index.manifestSha256;
-    matchupScout($('matchup-scout'), async year => {
+    followSeason(matchupScout($('matchup-scout'), async year => {
         const data = await json('data/matchup-scout-' + year + '.json');
         if (!matches(data)) throw new Error('Matchup source has changed');
         return data;
@@ -783,14 +903,15 @@ async function start() {
         const colours = palette();
         paintCourt(canvas, index.court, index.grid, [rule], colours, [], null, null, 'share', 1, 0,
             {zone, rule, fill: colours.accent});
-    });
+    }));
     json('data/team-mix-2025.json').then(data => {
-        if (matches(data)) teamMixMap($('team-mix-map'), data);
+        if (!matches(data)) return;
+        teamMixMap($('team-mix-map'), data);
+        followSeason(period => { $('team-mix-map').hidden = !period.years.includes(2025); });
     }).catch(error => console.warn('The team shot mix chart could not load.', error));
     json('data/heldout-spatial.json').then(data => {
         if (matches(data)) {
-            shotChallenge($('shot-challenge'), data);
-            $('more-challenge').hidden = false;
+            followSeason(shotChallenge($('shot-challenge'), data));
             if (['#shot-challenge', '#more-challenge'].includes(location.hash)) reveal();
         }
     }).catch(error => console.warn('The shot challenge could not load.', error));
@@ -798,8 +919,9 @@ async function start() {
     Promise.all([json('data/shot-mix.json'), teamData]).then(([mix, teams]) => {
         if (!matches(mix)) return;
         const usable = data => data && matches(data) ? data : null;
-        headline($('headline'), mix);
-        shotMix($('shot-mix'), mix, palette);
+        extras.mix = mix;
+        renderHeadline();
+        followSeason(shotMix($('shot-mix'), mix, palette));
         if (!usable(teams)) return;
         extras.teams = teams;
         const example = teams.seasons['2026']?.find(row => row.name === 'Las Vegas Aces');
@@ -830,8 +952,7 @@ async function start() {
         if (!matches(data)) return;
         forecast = forecast && matches(forecast) ? forecast : null;
         extras.shooters = data;
-        shooters($('shooters'), data, forecast, {rules: index.court, grid: index.grid, palette, load: () => json('data/shooter-areas.json')});
-        $('more-shooters').hidden = false;
+        followSeason(shooters($('shooters'), data, forecast, {rules: index.court, grid: index.grid, palette, load: () => json('data/shooter-areas.json')}));
         renderTeam();
         if (!forecast) return;
         prediction($('prediction'), forecast, surface && matches(surface) ? {surface, rules: index.court, palette} : null, teams && matches(teams) ? teams : null);
@@ -842,9 +963,14 @@ async function start() {
         extras.possessions = data;
         renderTeam();
     }).catch(error => console.warn(error));
-    json('data/start-points.json').then(data => {
+    const seasonal = json('data/season-plays.json').then(pack => {
+        if (!matches(pack)) throw new Error('Possession data have a different snapshot');
+        seasonalPlays = pack;
+        syncPossessionViews();
+    }).catch(error => console.warn('Could not load the season breakdown', error));
+    Promise.all([json('data/start-points.json'), seasonal]).then(([data]) => {
         if (!matches(data)) return;
-        startPoints($('start-points'), data);
+        followPossessionScope(sel => showSeasonStarts($('start-points'), sel, data, startPoints));
         $('more-starts').hidden = false;
     }).catch(error => console.warn(error));
     json('data/model-ladder.json').then(data => {
@@ -861,7 +987,7 @@ async function start() {
         .then(([findings, study, bayesian, forms, plays, timing]) => {
             if ([study, forms, plays].some(result => result.manifestSha256 !== index.manifestSha256)) throw new Error('Research data differ from the explorer snapshot');
             const matchedTiming = timing?.manifestSha256 === index.manifestSha256 && timing.playManifestSha256 === plays.playManifestSha256;
-            renderStudy(findings, study, index.court, bayesian, palette, forms, plays, matchedTiming ? timing : null);
+            renderStudy(findings, study, index.court, bayesian, palette, forms, plays, matchedTiming ? timing : null, followPossessionScope);
             reveal();
         })
         .catch(error => {

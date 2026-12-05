@@ -28,7 +28,7 @@ function table(headings, rows) {
     return wrap;
 }
 
-function paint(canvas, seasons, colours) {
+function paint(canvas, seasons, colours, period) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -61,6 +61,13 @@ function paint(canvas, seasons, colours) {
     for (const {season} of seasons) {
         if ((season - first) % step === 0 && last - season >= 2 || season === last) ctx.fillText(season, x(season), bottom + 15);
     }
+    const selected = period && !period.all ? seasons.filter(s => period.years.includes(s.season)) : [];
+    if (selected.length > 1) {
+        ctx.fillStyle = colours.deep;
+        ctx.globalAlpha = .08;
+        ctx.fillRect(x(selected[0].season), top, x(selected.at(-1).season) - x(selected[0].season), bottom - top);
+        ctx.globalAlpha = 1;
+    }
     for (const [key, , colour, dash] of series) {
         ctx.strokeStyle = colours[colour];
         ctx.lineWidth = key === 'actual' ? 2.6 : 2;
@@ -70,6 +77,14 @@ function paint(canvas, seasons, colours) {
         ctx.stroke();
     }
     ctx.setLineDash([]);
+    if (selected.length) {
+        for (const row of new Set([selected[0], selected.at(-1)])) {
+            ctx.fillStyle = colours.deep;
+            ctx.beginPath();
+            ctx.arc(x(row.season), y(row.actual), 4, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+    }
 }
 
 export function shotMix(target, data, palette) {
@@ -137,9 +152,17 @@ export function shotMix(target, data, palette) {
     target.hidden = false;
     select.addEventListener('change', render);
     render();
-    let frame;
-    const repaint = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => paint(canvas, data.seasons, palette())); };
+    let frame, period;
+    const historyText = lead.textContent;
+    const repaint = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => paint(canvas, data.seasons, palette(), period)); };
     window.addEventListener('resize', repaint);
     new MutationObserver(repaint).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
-    repaint();
+    return selection => {
+        period = selection;
+        const selected = data.seasons.filter(row => selection.years.includes(row.season));
+        const total = selected.reduce((sum, row) => sum + row.attempts, 0);
+        const points = selected.reduce((sum, row) => sum + row.points, 0);
+        lead.textContent = selection.all ? historyText : 'Across ' + count.format(total) + ' regular season and playoff shots in ' + selection.label + ', teams scored ' + (points / total).toFixed(2) + ' points per shot. The chart marks the selected ' + (selected.length === 1 ? 'season.' : 'years.');
+        repaint();
+    };
 }

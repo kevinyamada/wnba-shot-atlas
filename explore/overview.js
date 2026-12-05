@@ -71,6 +71,65 @@ export function headline(target, mix) {
     target.hidden = false;
 }
 
+// The court counts the other half and missing locations in every percentage.
+export function selectedShotMix(target, views, context) {
+    const groups = [
+        {name: 'Near the basket', zones: [0, 1]},
+        {name: 'Midrange', zones: [2]},
+        {name: 'Three point range', zones: [3, 4]},
+        {name: 'Other half or unknown', zones: [5, 6]}
+    ];
+    const observed = views.filter(view => !view.entry.prediction);
+    const first = observed[0];
+    const year = view => view.entry.season === 'all' ? 'All seasons' : String(view.entry.season);
+    const mid = first.data.zones[2].n;
+    const threes = first.data.zones[3].n + first.data.zones[4].n;
+    const period = year(first) === 'All seasons' ? ' across all seasons' : (first.entry.years?.length > 1 ? ' from ' : ' in ') + year(first);
+    let finding = 'Where the shots came from' + period;
+    if (observed.length > 1) finding = 'Where the shots came from in each selection';
+    else if (mid !== threes) finding = (threes > mid ? 'More shots came from three point range than midrange' : 'More shots came from midrange than three point range') + period;
+    const title = el('h2', finding);
+    title.id = 'headline-title';
+    const grid = el('div', null, 'season-mix');
+    for (const {entry, data} of observed) {
+        const column = el('div', null, 'season-mix-column');
+        column.dataset.season = entry.season;
+        const scope = entry.season === 'all' ? 'All seasons' : String(entry.season);
+        column.append(el('p', scope + ' · ' + context, 'caption'));
+        if (!data.total.n) {
+            column.append(el('p', 'No attempts for this selection.'));
+            grid.append(column);
+            continue;
+        }
+        const table = el('table');
+        table.setAttribute('aria-label', scope + ' shots by court area. ' + context);
+        const header = table.createTHead().insertRow();
+        for (const text of ['Area', 'Share of shots', 'Points per shot']) header.append(Object.assign(el('th', text), {scope: 'col'}));
+        const body = table.createTBody();
+        for (const [i, group] of groups.entries()) {
+            const n = group.zones.reduce((sum, zone) => sum + data.zones[zone].n, 0);
+            if (i === 3 && n === 0) continue;
+            const points = group.zones.reduce((sum, zone) => sum + data.zones[zone].points, 0);
+            const fraction = n / data.total.n;
+            const row = body.insertRow();
+            row.dataset.attempts = n;
+            row.dataset.points = points;
+            const share = el('td');
+            const meter = el('span', null, 'season-mix-track');
+            meter.setAttribute('aria-hidden', 'true');
+            const fill = el('i');
+            fill.style.width = 100 * fraction + '%';
+            meter.append(fill);
+            share.append(meter, el('span', (100 * fraction).toFixed(1) + '%'));
+            row.append(Object.assign(el('th', group.name), {scope: 'row'}), share, el('td', n ? (points / n).toFixed(2) : '—'));
+        }
+        column.append(table, el('p', count.format(data.total.n) + ' attempts · ' + (data.total.points / data.total.n).toFixed(2) + ' points per shot', 'caption'));
+        grid.append(column);
+    }
+    target.replaceChildren(title, grid);
+    target.hidden = false;
+}
+
 function shooterRow(player, limit, chosen) {
     const row = el('div', null, 'relative-row');
     row.classList.toggle('chosen', chosen);
@@ -188,7 +247,14 @@ export function shooters(target, data, predicted, court) {
     season.addEventListener('change', fill);
     who.addEventListener('change', () => { render(); scout(); });
     target.replaceChildren(lead, pickers, chart, note, scouting, method);
-    fill();
+    return period => {
+        const year = period.years.filter(y => Object.hasOwn(data.seasons, y)).at(-1);
+        target.closest('details').hidden = !year;
+        if (!year) return;
+        season.value = period.all ? 'career' : String(year);
+        seasonLabel.firstChild.textContent = period.years.length > 1 && !period.all ? 'Latest available season in range' : 'Seasons';
+        fill();
+    };
 }
 
 export function ladder(target, data) {
@@ -344,10 +410,15 @@ function possessionDetail(row, labels, count) {
     return wrap;
 }
 
-export function teamReport(target, data, shooterData, {season, team, pick}, possessionData) {
-    const redraw = () => teamReport(target, data, shooterData, {season, team, pick}, possessionData);
+export function teamReport(target, data, shooterData, {season, range, team, pick}, possessionData) {
+    const redraw = () => teamReport(target, data, shooterData, {season, range, team, pick}, possessionData);
     const years = Object.keys(data.seasons).sort();
-    const year = years.includes(String(season)) ? String(season) : years.at(-1);
+    const year = season === 'all' ? years.at(-1) : String(season);
+    if (!data.seasons[year]) {
+        target.hidden = true;
+        target.replaceChildren();
+        return;
+    }
     const teams = data.seasons[year];
     const chosen = teams.find(row => String(row.id) === String(team));
     const repeat = Object.fromEntries(data.repeatability.map(row => [row.measure, row.split_half]));
@@ -355,7 +426,8 @@ export function teamReport(target, data, shooterData, {season, team, pick}, poss
         + measureOrder.map(name => `${plain[name]}: ${steadiness(repeat[name])}.`).join(' ')
         + ' A number that is not consistent can swing a lot from one stretch of games to the next, so read that bar with care.', 'caption');
     trust.id = 'team-consistency';
-    const scope = el('p', (String(season) === year ? '' : `Showing ${year}. Team reports cover ${years[0]} to ${years.at(-1)}. `)
+    const rangeNote = range ? 'Latest team report in ' + range + '. ' : '';
+    const scope = el('p', rangeNote + (String(season) === year ? '' : `Showing ${year}. Team reports cover ${years[0]} to ${years.at(-1)}. `)
         + 'Regular season, field goals only. Each value compares the team with the rest of the league, with small samples pulled toward average.', 'caption');
     const regionalLinks = [];
     if (year === '2025') {
@@ -369,7 +441,7 @@ export function teamReport(target, data, shooterData, {season, team, pick}, poss
             const title = el('h2', `What each team did with its possessions in ${year}`);
             title.id = 'team-title';
             const key = el('p', 'Each bar compares the team with the rest of the league. Blue to the right helps the team and orange to the left hurts it. The columns use different units, so compare bars within a column. Overall is points per 100 possessions scored minus allowed, free throws included.', 'caption');
-            scope.textContent = (String(season) === year ? '' : 'Showing ' + year + '. ') + 'Regular season. Rates use reconstructed possessions.';
+            scope.textContent = rangeNote + (String(season) === year ? '' : 'Showing ' + year + '. ') + 'Regular season. Rates use reconstructed possessions.';
             target.replaceChildren(title, viewSwitch(redraw), possessionTable(factors, year, pick), key, scope, ...regionalLinks);
             target.hidden = false;
             return;
@@ -457,7 +529,7 @@ export function teamReport(target, data, shooterData, {season, team, pick}, poss
     back.type = 'button';
     back.id = 'team-back';
     back.addEventListener('click', () => pick('all', year));
-    scope.textContent = 'The shot chart uses regular-season field-goal points per game, adjusted for opponents. The whole-possession table includes free throws.';
+    scope.textContent = rangeNote + 'The shot chart uses regular-season field-goal points per game, adjusted for opponents. The whole-possession table includes free throws.';
     target.replaceChildren(...parts, back, scope, ...regionalLinks);
     target.hidden = false;
 }

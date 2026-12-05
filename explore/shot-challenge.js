@@ -22,7 +22,7 @@ export function shotChallenge(section, data) {
     const periods = [['All three', data.regions], ...data.seasons.map(s => [String(s.season), s.regions])];
     const records = new Map(periods.map(([season, rows]) => [season, new Map(rows.map(row => [row.region, row]))]));
     const names = Object.keys(descriptions);
-    if (Array.from(records.values()).some(rows => names.some(name => !rows.has(name)))) return;
+    if (Array.from(records.values()).some(rows => names.some(name => !rows.has(name)))) return () => {};
     for (let i = 0; i < 100; i++) dots.append(document.createElement('i'));
     let current = names[0], season = 'All three', revealed = false;
 
@@ -105,4 +105,11 @@ export function shotChallenge(section, data) {
     section.hidden = false;
     draw();
     if (location.hash === '#' + section.id) section.scrollIntoView();
+    return period => {
+        const years = data.seasons.filter(row => period.years.includes(row.season));
+        section.closest('details').hidden = !years.length;
+        if (!years.length) return;
+        season = years.length === data.seasons.length ? 'All three' : String(years.at(-1).season);
+        select(current);
+    };
 }

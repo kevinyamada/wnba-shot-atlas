@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare WNBA shooting from 1997 to 2026 by season, team, player and position on the court.">
   <title>WNBA Shot Atlas | Explore 1997 to 2026</title>
-  <link rel="stylesheet" href="atlas.css?v=29">
+  <link rel="stylesheet" href="atlas.css?v=30">
   <script src="../theme.js?v=light-default"></script>
-  <script type="module" src="atlas.js?v=32"></script>
+  <script type="module" src="atlas.js?v=33"></script>
 <link rel="stylesheet" href="../site.css?v=1">
 </head>
 <body>
@@ -30,8 +30,15 @@
         <p>Explore where WNBA teams and players took their shots from 1997 to 2026.</p>
       </div>
     </div>
+    <a class="workspace-entry" id="open-workspace" href="../workspace/">Compare teams and players or open team data <span aria-hidden="true">↗</span></a>
     <div class="filter-bar" role="group" aria-label="Shot filters">
-      <label>Season<select id="season" disabled></select></label>
+      <div class="season-field">
+        <label>Season<select id="season" disabled></select></label>
+        <div id="year-range" class="year-range" role="group" aria-label="Season range" hidden>
+          <label>From<select id="range-from"></select></label>
+          <label>Through<select id="range-to"></select></label>
+        </div>
+      </div>
       <label>Team<select id="team" disabled><option value="all">Whole league</option></select></label>
       <label>Player<select id="player" disabled><option value="all">All players</option></select></label>
       <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-options">
@@ -207,7 +214,7 @@
         </details>
       </section>
       <div class="more-list">
-        <details class="topic-group" id="topic-shots" open><summary>Shots and possessions</summary>
+        <details class="topic-group" id="topic-shots"><summary>Shots and possessions</summary>
           <div class="topic-questions">
         <details class="more" id="more-starts" hidden><summary>Why is a steal worth so much?</summary><div id="start-points"></div></details>
         <details class="more" id="more-history"><summary>How has this spot changed over the years?</summary>

@@ -358,6 +358,8 @@ def verify_court_areas(browser):
 
 
 def verify_shot_mix(browser):
+    browser.select('season','all')
+    browser.select('phase','all')
     """Match the shot mix section with the saved study values."""
     data = json.loads((ROOT / 'explore/data/shot-mix.json').read_bytes())
     js = browser.js
@@ -531,7 +533,8 @@ def verify_team_report(browser):
     assert js("document.querySelectorAll('#team-table thead th').length") == 6
     control = js("[...document.querySelector('#team-control table').tBodies[0].rows].map(r => r.cells[1].textContent.split(' ')[0])")
     assert control == [f"{row['split_half']:.2f}" for row in data['repeatability']]
-    assert js("document.querySelectorAll('#headline .takeaways li').length") == 2
+    assert js("document.querySelector('#headline .season-mix-column').dataset.season") == latest
+    assert js("document.querySelectorAll('#headline .season-mix tbody tr').length") == 4
     words = lambda value: 'very consistent' if value >= .75 else 'fairly consistent' if value >= .5 else 'only somewhat consistent' if value >= .3 else 'not consistent'
     repeat = {row['measure']: row['split_half'] for row in data['repeatability']}
     trust = js("document.getElementById('team-consistency').textContent")
@@ -561,11 +564,34 @@ def verify_team_report(browser):
     print('TEAM_REPORT_BROWSER_VERIFIED', len(data['seasons']), 'seasons of team tables and one full report', flush=True)
 
 
+def verify_selected_possession_years(browser):
+    data = json.loads((ROOT / 'explore/data/season-plays.json').read_bytes())
+    browser.select('season','range')
+    browser.select('range-from',2011)
+    browser.select('range-to',2025)
+    for phase, codes in [('all', ['regular','playoffs']), ('1', ['playoffs']), ('0', ['regular'])]:
+        browser.select('phase',phase)
+        rows = [data['seasons'][str(y)][key] for y in range(2011,2026) for key in codes]
+        misses = sum(branch[0] for row in rows for branch in row['misses'])
+        stats = [r['starts']['Steal'] for r in rows if 'Steal' in r['starts']]
+        denom = sum(r[data['startFields'].index('possessions')] for r in stats)
+        num = sum(r[data['startFields'].index('points')] for r in stats)
+        browser.wait("document.getElementById('miss-scope')?.value === 'selected'")
+        browser.wait(f"document.querySelector('.miss-flow h3')?.textContent === '{misses:,} recorded misses'")
+        actual = browser.js("Number(document.querySelector('#start-chart [data-start=Steal]').dataset.points)")
+        assert abs(actual - 100*num/denom)<1e-8, (phase,actual,num,denom)
+    browser.select('season','all')
+    browser.select('phase','all')
+    print('SEASONAL_POSSESSIONS_VERIFIED range, both phases and all-time reset',flush=True)
+
+
 def verify_starts(browser):
     """Match the points by start chart, the gap list and the table with the saved study."""
     js = browser.js
     data = json.loads((ROOT / 'explore/data/start-points.json').read_bytes())
     parts = ['rim', 'other_two', 'three', 'free_throw', 'second']
+    browser.select('season','all')
+    browser.select('phase','all')
     browser.wait("!document.getElementById('more-starts').hidden")
     js("document.getElementById('more-starts').open = true")
     rows = "[...document.querySelectorAll('#start-chart .start-row')].map(r => [r.dataset.start, Number(r.dataset.points), parseFloat(r.querySelector('.start-bar').style.width), [...r.querySelectorAll('.start-bar i')].map(i => Number(i.style.flexGrow))])"
@@ -737,7 +763,7 @@ def verify(browser, url):
     assert js("document.querySelectorAll('#court-primary [data-era-key] span').length") == 3
     browser.save_image('atlas_all_desktop.png')
     assert js("[...document.querySelectorAll('details.more')].every(node => !node.open)")
-    assert js("[...document.querySelectorAll('.topic-group[open]')].map(n=>n.id)") == ['topic-shots']
+    assert js("[...document.querySelectorAll('.topic-group[open]')].map(n=>n.id)") == []
     assert not js("document.getElementById('phase').checkVisibility()")
     js("document.getElementById('filter-toggle').click()")
     assert js("document.getElementById('phase').checkVisibility() && document.getElementById('filter-toggle').getAttribute('aria-expanded') === 'true'")
@@ -753,6 +779,7 @@ def verify(browser, url):
     verify_team_report(browser)
     verify_prediction(browser)
     verify_starts(browser)
+    verify_selected_possession_years(browser)
     verify_court_areas(browser)
     verify_area_selection(browser)
     verify_comparison_units(browser)
@@ -809,6 +836,7 @@ def verify(browser, url):
     verify_shot_timing(browser)
     plays=json.loads((ROOT/'explore/data/plays.json').read_bytes())
     forms=json.loads((ROOT/'explore/data/shot-form.json').read_bytes())
+    browser.select('miss-scope','both')
     assert js("document.querySelector('#miss-scope').value")=='both'
     for r in plays['misses']:
         choice={'both':'both','regular':'regular','playoffs':'post'}[r['scope']]

@@ -1,0 +1,45 @@
+#workspace { max-width:78rem; }
+.ws-intro { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.7rem 0 1.2rem; }
+.ws-intro h1 { margin:0 0 .3rem; font:500 clamp(2.2rem,5vw,4rem)/1.05 var(--serif); letter-spacing:-.045em; }
+.ws-intro p,.ws-intro h2 { margin:0; }
+#workspace button { border:1px solid var(--line); background:var(--surface); color:var(--deep); border-radius:.3rem; padding:.48rem .8rem; font:600 .9rem/1.25 var(--sans); cursor:pointer; }
+#workspace button.primary { background:var(--deep); border-color:var(--deep); color:var(--surface); }
+#workspace button:disabled { opacity:.5; cursor:default; }
+.ws-filters,.importer { border:1px solid var(--line); border-radius:.55rem; padding:1rem; background:var(--surface); margin-bottom:1rem; }
+.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr)); gap:.7rem; align-items:end; }
+.fields label,#drop-area label { display:grid; gap:.25rem; font:650 .86rem/1.35 var(--sans); color:var(--ink); }
+.fields select,.fields input { min-width:0; width:100%; min-height:2.4rem; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:.25rem; padding:.35rem .45rem; font:normal .91rem/1.3 var(--sans); }
+.filter-actions,.checks { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin-top:.7rem; }
+#workspace .filter-actions button,#workspace button#clear-spot { background:transparent; border:none; padding:.3rem 0; text-decoration:underline; text-underline-offset:.2em; }
+#workspace details { border:0; border-top:1px solid var(--line); background:transparent; padding:.6rem 0 .1rem; margin:.8rem 0 0; }
+#workspace summary { cursor:pointer; color:var(--deep); font:650 .92rem/1.5 var(--sans); }
+#workspace details[open] > summary { margin-bottom:.65rem; }
+#workspace .ws-check { display:flex; align-items:center; gap:.45rem; margin:.5rem 0; font:400 .9rem/1.4 var(--sans); }
+#workspace .ws-check input { width:1rem; height:1rem; }
+.ws-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7.1rem),1fr)); gap:.5rem .85rem; border-block:1px solid var(--line); padding:.75rem 0; }
+.ws-totals span,.ws-totals strong { display:block; }
+.ws-totals span { color:var(--muted); font-size:.85rem; }
+.ws-totals strong { color:var(--ink); font:650 1.45rem/1.4 var(--sans); font-variant-numeric:tabular-nums; }
+.ws-layout { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(20rem,1fr); gap:clamp(1rem,3vw,2.6rem); align-items:start; }
+.ws-layout aside { border-top:2px solid var(--deep); padding-top:.7rem; }
+.ws-layout aside h2 { margin:0 0 .5rem; font:500 clamp(1.55rem,3vw,2.3rem)/1.15 var(--serif); }
+.ws-layout aside p,.ws-layout aside table { font-size:.92rem; }
+.ws-layout caption { text-align:left; font-weight:650; padding:.55rem 0; }
+.ws-layout table { width:100%; } .ws-layout td,.ws-layout th { padding:.45rem .23rem; }
+#zones button { padding:0; border:none; text-align:left; text-decoration:underline; text-underline-offset:.2em; font-size:inherit; }
+#zones button[aria-pressed=true] { color:var(--ink); font-weight:750; background:var(--wash); }
+.ws-court { margin-top:.7rem; max-width:42rem; }
+.ws-court canvas,#import-preview { width:100%; height:auto; display:block; background:var(--surface); border:1px solid var(--line); }
+#import-preview { width:min(100%,19rem); margin-bottom:.6rem; }
+#drop-area { border:1px dashed var(--muted); padding:1rem; } #drop-area.drag { background:var(--wash); }
+#drop-area p,#preview-text,.importer #file-info { color:var(--muted); }
+.importer .fields { margin:.8rem 0; } .importer h2 { margin:.8rem 0 .2rem; }
+#cell-info { min-height:1.5em; margin:.45rem 0; color:var(--deep); }
+#status:empty,#import-status:empty { display:none; }
+#workspace [hidden] { display:none !important; }
+.coach-finding { max-width:62ch; font:500 1.23rem/1.5 var(--serif); color:var(--ink); }
+.coach-totals small { display:block; color:var(--muted); font-size:.84rem; }
+#coach-results table { width:100%; }
+#coach-results caption { text-align:left; font-weight:650; padding:.5rem 0; }
+@media(max-width:48rem){.ws-layout {grid-template-columns:minmax(0,1fr);} .ws-layout aside {margin-top:.2rem;}.fields {grid-template-columns:repeat(2,minmax(0,1fr));}.top-fields label:first-child {grid-column:1/-1;}.ws-intro {flex-wrap:wrap;}.ws-totals {grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:24rem){.views {grid-template-columns:minmax(0,1fr);}.ws-layout aside table {font-size:.82rem;} .ws-totals strong {font-size:1.2rem;}}

@@ -149,3 +149,42 @@ The scouting sample leaves all regular-season meetings between the two teams out
 The personnel list ranks shooters by attempts in the chosen area in the offense’s non-meeting games. The percentage is each player’s share of those area attempts. The separate head-to-head line includes every meeting. Select a shooter to see their own head-to-head attempts, points and game clocks. The play list takes one matching attempt per game from the three latest eligible meetings. It takes the middle attempt in chronological order, using the earlier of the two middle attempts for even counts. This rule also applies when filtering by player. Period and clock identify the play for film review. The ESPN link opens the game log. The selection rule does not depend on whether the shot went in.
 
 With the pinned shot cache, run `python research/public_atlas/matchup_scout.py` and then `python research/public_atlas/verify_matchup_scout.py`. The second script independently replays every published clock cue and recounts each personnel list from individual shots. The builder checks game IDs, dates and opponents against the regular-season schedule and reconciles each team’s attempts and points in every area with both published explorer packs. The [2025 data](../../explore/data/matchup-scout-2025.json) and [2026 data](../../explore/data/matchup-scout-2026.json) use the shooting team’s ID followed by the defending team’s ID as the card key. For each area, count pairs are attempts and field-goal points. The sample arrays are ordered offense, defense, league and head-to-head.
+
+## Shot workspace
+
+The main atlas takes one source per season. It uses WNBA Stats for 1997 to 2001 and ESPN for 2002 to 2026, both distributed through wehoop. Its 902,770 recorded field goal attempts cover regular season and playoff games. The shot workspace also lets you choose WNBA Stats throughout 1997 to 2026 or ESPN throughout 2002 to 2026. The providers cover many of the same games. Each workspace view uses one feed, with separate player IDs, coordinates and source checksums. The original 2025 study uses the supplied archive.
+
+A season range includes both endpoints. Shot share divides attempts in each square by all selected attempts, including attempts without a location. Rates pool makes and attempts across games. Both comparison courts use the same scale. The overlay subtracts the second selection from the first. Shot share supports comparisons between teams or seasons that took different numbers of shots. The separate attempts measure shows volume. The court uses the line in effect each season. The oldest arc is approximate. The filter follows the Detroit, Tulsa and Dallas franchise, the Utah, San Antonio and Las Vegas franchise, and the Orlando and Connecticut franchise across their moves. The two Portland Fire franchises have separate entries.
+
+The workspace shows recorded two and three point values. Some missed ESPN shots have no explicit value. The optional location estimate uses the line for that season and leaves close calls unresolved. Shot locations, makes and misses, zones and individual rows can be inspected together. The last 10 games comparison orders dated games with eligible team or player attempts before filtering by shot type.
+
+### Which shots follow a play?
+
+The play view follows five recorded ways a team gained the ball in the league event feed. The chance of making a basket counts any made field goal before that possession ends. A possession with only free throws or no attempt still counts in the denominator. Total points include free throws. The breakdown shows the first field goal attempt a team reached, its make rate, and how often that possession eventually produced a basket. Teams can use this to pick situations to review on film. Off ball options, defensive coverage and unrecorded passes would be needed to grade a specific choice.
+
+The shooter comparison requires at least 15 public first attempts from the selected start. It adds 24 attempts at the other shooters’ average when estimating a player’s chance. The numbers beside each name are her actual makes and attempts. The dated check predicts each season from 2022 to 2026 using only the previous five seasons. It reports error against a league comparison and checks shooter forecasts both with and without the shot type known. Across all 30 seasons, the source contains 987,140 confirmed possessions and 270,374 with no field goal attempt. The builder reconciles the totals for every season and start with the earlier possession study.
+
+### Draft picks and player contribution
+
+The draft forecast asks whether a drafted player will appear in at least ten WNBA regular season games in her draft year. Players in the same pick range share a forecast. It estimates that chance and expected games from earlier draft classes, retaining players who had zero appearances when game coverage is complete. The test covered 326 picks in the 2017 to 2025 drafts. Average error in games played was 9.49 games using the pick range and 12.95 using the earlier average for all picks. The pinned player log for 2026 has incomplete team coverage, so its draft class shows predictions without final outcomes.
+
+The player contribution view displays wehoop's published regularized adjusted plus minus. It estimates scoring margin per 100 possessions while accounting for the other players on the floor. The workspace shows offense, defense, minutes and possessions for the selected player and season. Coverage starts in 2015 because rotation records are sparser in the earlier seasons.
+
+### Using a team's own records
+
+Open one or more CSV or compressed CSV files and check the column preview. A team can map a play call, player, game, shot result, location, sequence and an optional film link. Imported files stay in memory in the browser tab. Teams can compare players, compare years and review shots behind a square. To count plays that ended without a basket, include every possession, including turnovers, and supply its game, offense and possession ID. Partial shot lists support shooting percentages. Film opens only when the reader selects a clip. Clear team files removes the imported records. The repository contains public packs and synthetic browser test records.
+
+To reproduce, restore the pinned source releases with the existing fetch and play source scripts. Run the following in the repository's configured Python environment after building the main atlas and the league possession tables.
+
+```sh
+python research/public_atlas/workspace_shots.py
+python research/public_atlas/workspace_plays.py
+python research/public_atlas/season_plays.py
+python research/public_atlas/workspace_rookies.py
+python research/public_atlas/check_workspace.py
+python research/public_atlas/check_browser.py
+```
+
+Source pins are in `workspace_sources.json`, `personnel_sources.json`, the existing atlas manifest and `play_manifest.json`. Individual feed and season totals are in `workspace/data/index.json`. Model checks are in `research/results/public_atlas/plays/workspace_check.json` and `research/results/public_atlas/personnel/verification.json`. For a local audit of a supplied archive, run `audit_team_archive.py ARCHIVE --out LOCAL_DIRECTORY`. The audit compares the archive’s boxes and event labels with the pinned records and writes discrepancies to the chosen directory.
+
+For comparison with professional practice, the WNBA describes using tracking data to estimate the difficulty of a shot, and Seattle coach Sonia Raman discusses using analytics alongside film and player development. [WNBA Shot Difficulty](https://www.wnba.com/webview/news/intro-to-shot-difficulty-stat-wnba-2026) · [Seattle Storm coach interview](https://whyy.org/episodes/wnba-finals-preview-with-coach-jackie-plus-how-the-seattle-storm-hopes-to-bounce-back/) · [wehoop player impact methods](https://wehoop.sportsdataverse.org/articles/wnba-player-impact-model.html) · [Portland expansion announcement](https://www.wnba.com/news/portland-15th-franchise-announcement)

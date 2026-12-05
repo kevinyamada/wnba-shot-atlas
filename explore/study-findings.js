@@ -218,7 +218,7 @@ function shotSection(data, rules, surfaces, palette, forms) {
     return node;
 }
 
-function possessions(data, plays) {
+function possessions(data, plays, followScope) {
     const node = section('miss-title', 'A miss doesn’t always end the chance');
     node.append(el('p', 'Some misses lead to another scoring opportunity. The event records follow each team’s turn through rebounds and free throws.'));
     const {label, select} = picker('Games to show', [
@@ -226,14 +226,19 @@ function possessions(data, plays) {
         ['test','2026 regular season study'], ['playoffs','2026 playoff study'], ['validation','2025 model selection study']
     ]);
     select.id = 'miss-scope';
+    let selected = null;
     const target = el('div', null, 'finding-body');
     node.append(label, target);
 
     function render() {
         const choice = select.value;
-        const longRun = plays.misses.find(r => r.scope === (choice === 'post' ? 'playoffs' : choice) && choice !== 'playoffs');
+        const longRun = choice === 'selected' ? selected : plays.misses.find(r => r.scope === (choice === 'post' ? 'playoffs' : choice) && choice !== 'playoffs');
         const group = longRun ? longRun.flow : data.flow.filter(row => row.split === choice);
         const total = group.reduce((n, row) => n + row.misses, 0);
+        if (!total) {
+            target.replaceChildren(el('p', 'No confirmed misses in these games.'));
+            return;
+        }
         const points = group.reduce((n, row) => n + row.later_points, 0);
         const outcomes = el('div', null, 'miss-outcomes');
         const track = el('div', null, 'miss-track');
@@ -250,7 +255,7 @@ function possessions(data, plays) {
             const name = row.rebound ? 'Offensive rebound next' : 'Other next plays';
             box.append(el('h3', name),
                 el('strong', `${pct(row.misses / total)} of misses`),
-                el('p', `${format(row.later_points / row.misses)} more points on average`),
+                el('p', row.misses ? `${format(row.later_points / row.misses)} more points on average` : 'No misses in this group'),
                 el('p', `${count.format(row.scored_after)} of ${count.format(row.misses)} led to points in the same turn`, 'caption'));
             outcomes.append(box);
         }
@@ -259,7 +264,12 @@ function possessions(data, plays) {
         const entry = data.possession.filter(row => row.split === choice && row.stage === 'entry').sort((a, b) => a.rmse - b.rmse);
         const refit = data.recoveryMetrics.filter(r => r.split === choice && r.cohort === 'all' && r.model === data.possessionSelected);
         const match = data.seasonReconstruction.find(r => r.season === (choice === 'validation' ? 2025 : 2026));
-        const explanation = el('p', `After a miss, the team still scored ${format(points / total)} more points on average. From the moment of an offensive rebound, the team scored ${format(after.mean)} more points on average.`);
+        const afterBoard = Number.isFinite(after?.mean) ? ` From the moment of an offensive rebound, the team scored ${format(after.mean)} more points on average.` : '';
+        const explanation = el('p', `After a miss, the team still scored ${format(points / total)} more points on average.` + afterBoard);
+        if (choice === 'selected') {
+            target.replaceChildren(chart, explanation, el('p', `${selected.label} · Whole league · ${count.format(selected.games)} games with confirmed misses.`, 'caption'));
+            return;
+        }
         if (longRun) {
             const first=longRun.seasons[0], last=longRun.seasons[longRun.seasons.length - 1];
             target.replaceChildren(chart, explanation, el('p', `Recorded misses in ${count.format(longRun.games)} qualifying games from ${first} through ${last}. A turn must have a clear start and end, and its game must pass the score checks. The individual study periods use the earlier ESPN reconstruction.`, 'caption'));
@@ -277,11 +287,23 @@ function possessions(data, plays) {
         ));
     }
     select.addEventListener('change', render);
-    render();
+    followScope(selection => {
+        selected = selection?.miss || null;
+        let option = Array.from(select.options).find(o => o.value === 'selected');
+        if (selected) {
+            if (!option) { option = new Option('', 'selected'); select.add(option, 0); }
+            option.textContent = selected.label;
+            select.value = 'selected';
+        } else {
+            option?.remove();
+            select.value = 'both';
+        }
+        render();
+    });
     return node;
 }
 
-export function renderStudy(findings, data, rules, surfaces, palette, forms, plays, timing) {
+export function renderStudy(findings, data, rules, surfaces, palette, forms, plays, timing, followScope) {
     const target = document.getElementById('public-study');
     const helpers = {el, table, details, section, picker};
     const shotStudy = shotSection(data, rules, surfaces, palette, forms);
@@ -290,7 +312,7 @@ export function renderStudy(findings, data, rules, surfaces, palette, forms, pla
     lineStudy.append(el('p','A shot just outside the line can earn an extra point. The records show where the ball was released. Whether a player deliberately stepped back would require movement data.'));
     document.getElementById('comparison-callout').append(lineStudy);
     sourceBreakdown(plays, helpers);
-    target.replaceChildren(playSection(plays, helpers, timing), shotStudy, possessions(data, plays));
+    target.replaceChildren(playSection(plays, helpers, timing), shotStudy, possessions(data, plays, followScope));
     target.hidden = false;
     document.getElementById('study-status').textContent = '';
 }
