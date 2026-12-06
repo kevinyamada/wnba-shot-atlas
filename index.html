@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Compare WNBA shooting from 1997 to 2026 by season, team, player and position on the court.">
   <title>WNBA Shot Atlas | Explore 1997 to 2026</title>
   <link rel="stylesheet" href="explore/atlas.css?v=30">
   <script src="theme.js?v=light-default"></script>
-  <script type="module" src="explore/atlas.js?v=33"></script>
-<link rel="stylesheet" href="site.css?v=1">
+  <script type="module" src="explore/atlas.js?v=34"></script>
+<link rel="stylesheet" href="site.css?v=2">
 </head>
 <body>
   <a class="skip" href="#explorer">Skip to the shot explorer</a>
@@ -17,8 +19,9 @@
       <span class="brand"><span class="brand-ball" aria-hidden="true"></span>WNBA Shot Atlas</span>
       <nav class="tabs" aria-label="Sections">
         <a href="./" aria-current="page">Atlas</a>
+        <a href="#team-tools">Team tools</a>
         <a href="#matchup-scout">Opponent scout</a>
-        <a href="lab/">Methods lab</a>
+        <a href="#topic-models">Research</a>
       </nav>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾</button>
     </div>
@@ -27,10 +30,9 @@
     <div class="intro">
       <div>
         <h1>Where the WNBA shoots</h1>
-        <p>Explore where WNBA teams and players took their shots from 1997 to 2026.</p>
+        <p>WNBA shot locations, results and scouting from 1997 to 2026.</p>
       </div>
     </div>
-    <a class="workspace-entry" id="open-workspace" href="workspace/">Compare teams and players or open team data <span aria-hidden="true">↗</span></a>
     <div class="filter-bar" role="group" aria-label="Shot filters">
       <div class="season-field">
         <label>Season<select id="season" disabled></select></label>
@@ -126,6 +128,20 @@
         </aside>
       </div>
       <p class="caption" id="metric-note"></p>
+      <details class="atlas-fold" id="team-tools">
+        <summary>Team and player tools</summary>
+        <div class="tool-picker"><label for="tool-view">Show</label>
+          <select id="tool-view">
+            <option value="compare">Compare shot charts</option>
+            <option value="plays">Shots after a play</option>
+            <option value="impact">Player contribution</option>
+            <option value="rookies">Rookie forecasts</option>
+            <option value="files">Private team data</option>
+          </select>
+        </div>
+        <div id="team-tool-host"></div>
+        <p id="tool-status" role="status"></p>
+      </details>
       <section class="headline" id="team-report" aria-labelledby="team-title" hidden></section>
       <section class="headline" id="headline" aria-labelledby="headline-title" hidden></section>
       <section id="matchup-scout" class="scout" aria-labelledby="scout-title">
@@ -197,7 +213,7 @@
           <div class="mix-layout">
             <div class="mix-figure">
               <svg viewBox="0 0 420 288" role="img" aria-label="All 13 teams. Moving right means higher scoring shot locations. Moving up means more points than expected from those spots. Both axes show points per 100 shots."></svg>
-              <p class="caption">Each dot is a team. The lines show the selected team’s 95% ranges across repeated samples of whole games.</p>
+              <p class="caption">Each dot is a team. Lines show 95% ranges across games.</p>
             </div>
             <div class="mix-panel">
               <fieldset><legend>Comparison settings</legend>
@@ -208,7 +224,7 @@
                 <div class="mix-mix"><dt>Points from shot locations</dt><dd><strong></strong><small></small></dd></div>
                 <div class="mix-within"><dt>Points above or below the estimate</dt><dd><strong></strong><small></small></dd></div>
               </dl><p class="mix-observed"></p></div>
-              <a href="study/shot-mix/#other-teams">Full results and how the numbers work</a>
+              <a href="#shot-mix-study/other-teams">Full team report</a>
             </div>
           </div>
         </details>
@@ -236,11 +252,11 @@
           <h2 id="types-title" hidden>Shot types</h2>
           <p id="types-summary"></p>
           <div class="table-scroll"><table><thead><tr><th>Shot type</th><th>Attempts</th><th>Makes</th><th>Make rate</th><th>Points per shot</th></tr></thead><tbody id="type-rows"></tbody></table></div>
-          <p class="caption">Uses the selected season, games, team and player. Shots are grouped by the wording in the source.</p>
+          <p class="caption">Shot types follow the labels in the game records.</p>
         </details>
         <details class="more" id="more-mix"><summary>Better spots or better shooting?</summary>
           <section id="shot-mix" aria-labelledby="mix-title" hidden></section>
-          <p><a href="study/shot-mix/">Compare shot mix and conversion for all 13 teams in 2025</a></p>
+          <p><a href="#shot-mix-study">Compare all 13 teams in 2025</a></p>
         </details>
         <details class="more" id="comparison-callout" hidden><summary>What happened when the three point line moved?</summary>
           <p id="arc-finding"></p><button type="button" id="compare-rule">Compare 2012 and 2013</button>
@@ -254,13 +270,13 @@
         <details class="more" id="more-prediction" hidden><summary>What does the model expect in 2027?</summary><div id="prediction"></div></details>
           </div>
         </details>
-        <details class="topic-group" id="topic-models"><summary>Models and data</summary>
+        <details class="topic-group" id="topic-models"><summary>Models and research</summary>
           <div class="topic-questions">
         <details class="more" id="more-challenge" hidden><summary id="challenge-title">Can you beat the shot model?</summary>
       <section id="shot-challenge" class="shot-challenge" aria-labelledby="challenge-title" hidden>
         <div class="challenge-intro">
           <p class="challenge-period">2024–26 regular seasons</p>
-          <p>How many of 100 shots do you think went in? Pick a spot and make your guess.</p>
+          <p>Pick a spot. How many of 100 shots went in?</p>
           <div class="challenge-seasons" role="group" aria-label="Pick a challenge season"></div>
           <div class="challenge-regions" role="group" aria-label="Pick a shot region"></div>
         </div>
@@ -281,7 +297,7 @@
           </div>
           <p class="challenge-message" role="status"></p>
           <button class="challenge-action" type="button">Reveal result</button>
-          <a class="challenge-source" href="lab/#forecast-errors">How we scored it</a>
+          <a class="challenge-source" href="#forecast-errors">How we scored it</a>
         </div>
       </section>
         </details>
@@ -300,6 +316,12 @@
             <p>Free throws, exhibition games, and the Commissioner’s Cup final are separate. Cup qualifying games count in the regular season. Shots from the other half stay in the totals and can be selected as an area. The map uses the three point line from each season. The early arc is shown in front of the rim, where its distance is documented. Attempts recorded exactly at the basket through 2010 stay in the totals with an unknown location. A scored row without a shot label counts as a made basket only where the team box confirms it.</p>
           </details>
         </details>
+      <details class="more" id="methods-lab"><summary>Model results and forecasts</summary>
+        <div id="lab-status" role="status"></div><div id="lab-content" hidden></div>
+      </details>
+      <details class="more" id="original-study"><summary>Original 2025 study</summary></details>
+      <details class="more" id="shot-mix-study"><summary>2025 team shooting reports</summary></details>
+      <details class="more" id="meeting-notes"><summary>Study walkthrough</summary></details>
           </div>
         </details>
       </div>
@@ -311,7 +333,6 @@
         <button type="button" id="example-team" class="text-button" hidden>See an example: the 2026 Las Vegas Aces</button>
         <button type="button" id="copy-link" class="text-button">Copy link to this view</button>
         <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/REPORT.md">Research report</a>
-        <a href="study/">Original 2025 study</a>
         <a href="https://github.com/kevinyamada/wnba-shot-atlas/tree/main/research/public_atlas">Data sources and methods</a>
       </div>
     </footer>

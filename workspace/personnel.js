@@ -236,7 +236,7 @@ export function mountPersonnel(root) {
         if(!data) {
             panel.body.replaceChildren(element('p','Loading player records…'));
             try {
-                if(!request) request=readPack('data/personnel.json.gz').catch(e=>{request=null;throw e;});
+                if(!request) request=readPack(new URL('./data/personnel.json.gz',import.meta.url)).catch(e=>{request=null;throw e;});
                 data=await request;
             } catch {
                 if(id!==revision || !panel.details.open)return;

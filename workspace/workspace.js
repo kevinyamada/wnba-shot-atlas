@@ -1,10 +1,11 @@
 import {prepare,eraFor,geometry,zones,optionsFor,valueOf,selectShots,datedSplit,totals,readPack} from './records.js';
 import {createCourt,matchesCourtSelection} from './court.js';
-import {setupImporter} from './import.js';
+import {setupImporter} from './import.js?v=2';
 import {createCoach} from './coach.js';
-import {mountPersonnel} from './personnel.js';
+import {mountPersonnel} from './personnel.js?v=2';
 
-const $=id=>document.getElementById(id);
+let root=document, atlasScope, deferredShots=false;
+const $=id=>root.getElementById(id);
 const fmt=new Intl.NumberFormat('en-US');
 const percent=(a,n)=>n?(100*a/n).toFixed(1)+'%':'—';
 const pps=b=>b.n && !b.missingPoints?(b.points/b.n).toFixed(2):'—';
@@ -14,7 +15,7 @@ const yearsOf=packs=>[...new Set(packs.map(p=>p.season))].sort((a,b)=>a-b);
 const rangeText=yrs=>yrs.length ? yrs.length===1 ? String(yrs[0]) : yrs[0]+' to '+yrs.at(-1) : 'No seasons';
 const isPrivate=()=>$('feed').value==='private';
 const cache=new Map();
-let manifest={},rules,fromLink=new URLSearchParams(location.search),currentPacks=[],privatePacks=[],privateInfo={files:0},version=0;
+let manifest={},rules,fromLink,currentPacks=[],privatePacks=[],privateInfo={files:0},version=0;
 let groups={a:null,b:null},selection=null,selectedZone=null,page=0,court,coach,personnel,importer,optionsStamp='';
 const phaseRows=[['both','Regular + playoffs'],['regular','Regular season'],['playoffs','Playoffs']];
 function setOptions(id,items,preferred=$(id).value) {
@@ -22,6 +23,9 @@ function setOptions(id,items,preferred=$(id).value) {
     for(const item of items) {
         const [v,n]=Array.isArray(item)?item:[item,item];
         fragment.append(new Option(String(n),String(v)));
+    }
+    if(String(preferred).startsWith('unmatched:') && !items.some(item=>item[0]===preferred)) {
+        fragment.append(new Option(preferred.slice('unmatched:'.length)+' (no matching records)',preferred));
     }
     el.replaceChildren(fragment);
     if(groupedValues(el).includes(String(preferred)))el.value=String(preferred);
@@ -57,7 +61,7 @@ async function fetchSeasons(key,from,to) {
     // Bound peak memory while decoding a full league history on a phone.
     for(let i=0;i<entries.length;i+=4) {
         const batch=await Promise.all(entries.slice(i,i+4).map(e=>{
-            if(!cache.has(e.file)) cache.set(e.file,readPack('data/'+e.file).then(p=>prepare(p)).catch(err=>{cache.delete(e.file);throw err;}));
+            if(!cache.has(e.file)) cache.set(e.file,readPack(new URL('./data/'+e.file,import.meta.url)).then(p=>prepare(p)).catch(err=>{cache.delete(e.file);throw err;}));
             return cache.get(e.file);
         }));
         out.push(...batch);
@@ -144,14 +148,30 @@ function renderLog() {
     }
 }
 function toggleFields(kind) {
-    document.querySelectorAll('.ref-field').forEach(e=>e.hidden=kind!=='years');
-    document.querySelectorAll('.other-field').forEach(e=>e.hidden=kind!=='people');
+    root.querySelectorAll('.ref-field').forEach(e=>e.hidden=kind!=='years');
+    root.querySelectorAll('.other-field').forEach(e=>e.hidden=kind!=='people');
 }
 function selectedPhaseLabel() {
     return label('phase')+($('stars').checked?' + All Star':'');
 }
+function updatePersonnel() {
+    const publicView=['impact','rookies'].includes($('workspace').dataset.view);
+    const scope=isPrivate() && publicView && atlasScope
+        ? Object.fromEntries(atlasScope)
+        : {from:+$('from').value,to:+$('to').value,phase:$('phase').value};
+    $('personnel').hidden=isPrivate() && !publicView;
+    if(!$('personnel').hidden) personnel.update(scope);
+}
 async function update() {
     const token=++version,feed=$('feed').value,from=+$('from').value,to=+$('to').value,compare=$('comparison').value;
+    $('workspace').dataset.feed=feed;
+    if(!isPrivate() && ['impact','rookies'].includes($('workspace').dataset.view)) {
+        deferredShots=true;
+        $('results').removeAttribute('aria-busy');
+        updatePersonnel();
+        return;
+    }
+    deferredShots=false;
     toggleFields(compare);
     if(isPrivate()&&!privatePacks.length){
         groups={a:null,b:null};currentPacks=[];selection=null;selectedZone=null;
@@ -160,7 +180,7 @@ async function update() {
         court.update({a:{label:'My team data',shots:[],years:[]},layout:'single',metric:'share',size:2});
         $('results').hidden=true;$('results').removeAttribute('aria-busy');
         $('status').textContent='Open a team file to explore its shots.';
-        coach.update({feed:'private',from,to,phase:'allfile',privatePacks:[]});$('personnel').hidden=true;return;
+        coach.update({feed:'private',from,to,phase:'allfile',privatePacks:[]});updatePersonnel();return;
     }
     $('status').textContent='Loading shots…';$('results').setAttribute('aria-busy','true');
     try {
@@ -172,12 +192,26 @@ async function update() {
             const match=(id,name)=>{
                 if(!name)return;
                 const normal=s=>s.trim().toLowerCase();
-                const found=[...$(id).options].find(o=>[o.textContent,...o.textContent.split(' / ')].map(normal).includes(normal(name)));
-                if(found) $(id).value=found.value;
+                const names=new Set(name.split(' / ').map(normal));
+                const select=$(id);
+                const found=[...select.options].find(o=>o.textContent.split(' / ').some(part=>names.has(normal(part))));
+                if(found) select.value=found.value;
+                else {
+                    const missing='unmatched:'+name;
+                    select.add(new Option(name+' (no matching records)',missing));
+                    select.value=missing;
+                }
             };
             match('team',fromLink.get('teamName'));
             if(fromLink.has('teamName'))chooseLists(packs);
             match('player',fromLink.get('playerName'));
+            const category=fromLink.get('category');
+            if(category) {
+                const family=({'Hook shot':'Hook','Other field goal':'Other shot','Tip shot':'Tip or putback'})[category]||category;
+                const value='family:'+family;
+                if(!groupedValues($('category')).includes(value)) $('category').add(new Option(family,value));
+                $('category').value=value;
+            }
             fromLink=null;
         }
         const f=filters(),name=selectionName('team','player'),year=rangeText(yearsOf(packs));
@@ -212,22 +246,26 @@ async function update() {
         $('status').textContent=at.total.n?'':'No shots match these filters.';
         $('results').removeAttribute('aria-busy');draw();renderLog();
         coach.update({feed,from,to,phase:f.phase,teamName:f.team?label('team'):'',privatePacks:isPrivate()?packs:[],stars:f.stars});
-        $('personnel').hidden=isPrivate();if(!isPrivate()&&personnel?.update)personnel.update({from,to,phase:f.phase});
+        updatePersonnel();
     }catch(e){if(token===version){$('status').textContent='Shots could not load. '+e.message;$('results').hidden=true;$('results').removeAttribute('aria-busy');} console.error(e);}
 }
 function resetFeed(want) {clearFields();setupScope(want);update();}
-async function init() {
+export async function mountWorkspace(container=document,params=new URLSearchParams(location.search),initialView=null) {
+    root=container;
+    fromLink=params;
+    if(initialView) atlasScope=params;
     $('filters').addEventListener('submit',e=>e.preventDefault());
-    [manifest,rules]=await Promise.all([readPack('data/index.json'),readPack('../research/public_atlas/court_rules.json')]);
-    court=createCourt({rules,onSelect:s=>{selection=s;selectedZone=null;page=0;renderLog();}});
+    [manifest,rules]=await Promise.all([readPack(new URL('./data/index.json',import.meta.url)),readPack(new URL('../research/public_atlas/court_rules.json',import.meta.url))]);
+    court=createCourt({rules,root,onSelect:s=>{selection=s;selectedZone=null;page=0;renderLog();}});
     coach=createCoach($('coach'));
     personnel=mountPersonnel($('personnel'));
-    importer=setupImporter({onChange:(packs,info)=>{
+    importer=setupImporter({root,onChange:(packs,info)=>{
         privatePacks=packs.map(p=>prepare(p,true));privateInfo=info;
         if(packs.length||isPrivate())$('feed').value='private';
         resetFeed();
     }});
     $('feed').value=['espn','wnba'].includes(fromLink.get('feed'))?fromLink.get('feed'):'wnba';
+    if(initialView==='files') $('feed').value='private';
     const yearParams=fromLink.has('from')&&fromLink.has('to')?[fromLink.get('from'),fromLink.get('to')]:null;
     setupScope(yearParams);
     if(groupedValues($('phase')).includes(fromLink.get('phase')))$('phase').value=fromLink.get('phase');
@@ -259,6 +297,47 @@ async function init() {
     $('log').addEventListener('toggle',renderLog);
     $('clear-spot').addEventListener('click',()=>{selection=null;selectedZone=null;page=0;court.clear();draw();update();});
     $('previous').onclick=()=>{page--;renderLog();};$('next').onclick=()=>{page++;renderLog();};
-    await update();
+    const controls = {
+        applyScope(params) {
+            atlasScope=params;
+            if(isPrivate() || !$('importer').hidden) {
+                updatePersonnel();
+                return;
+            }
+            fromLink=params;
+            $('feed').value=params.get('feed');
+            $('team').value=''; $('player').value=''; $('category').value='';
+            setupScope([params.get('from'),params.get('to')]);
+            $('phase').value=params.get('phase'); $('side').value=params.get('side');
+            return update();
+        },
+        show(view) {
+            $('workspace').dataset.view=view;
+            $('coach-details').open=view==='plays';
+            updatePersonnel();
+            const panels=$('personnel').querySelectorAll(':scope > details');
+            panels[0].open=view==='impact';
+            panels[1].open=view==='rookies';
+            if(view==='files') {
+                if(!isPrivate()) {
+                    $('feed').value='private';
+                    resetFeed();
+                }
+                importer.open();
+            }
+            else {
+                $('importer').hidden=true;
+                if(isPrivate() && !privatePacks.length && atlasScope) {
+                    $('feed').value=atlasScope.get('feed');
+                    controls.applyScope(atlasScope);
+                }
+            }
+            if(deferredShots && ['compare','plays'].includes(view)) void update();
+            else if(view==='compare') draw();
+        }
+    };
+    if(initialView) controls.show(initialView);
+    void update();
+    return controls;
 }
-init().catch(e=>{$('status').textContent='The workspace could not open. '+e.message;console.error(e);});
+if(document.querySelector('main#workspace')) mountWorkspace().catch(e=>{$('status').textContent='The workspace could not open. '+e.message;console.error(e);});

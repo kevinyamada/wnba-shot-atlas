@@ -1,3 +1,4 @@
+import { syncTeamTools } from './atlas-sections.js';
 import {franchiseView} from './franchises.js?v=1';
 import { matchupScout } from './matchup-scout.js?v=4';
 import { teamMixMap } from './team-mix-map.js?v=2';
@@ -432,11 +433,11 @@ function draw() {
     $('legend-high').textContent = format(limit, metric) + (metric === 'per100' ? ' per 100' : '');
     $('history-unit').textContent = metricNames[metric];
     const metricNotes = {
-        share: 'Shot share is the percentage of all selected attempts taken in a square. The total includes attempts outside the map.',
-        per100: 'Each square shows how many of every 100 attempts came from that spot. The total for each selection includes shots outside the map. Both courts use the same colour scale.',
-        attempts: 'Colour shows the number of selected attempts in each square. Both courts use the same scale.',
-        rate: 'Colour shows the share of shots made. Patterned squares have fewer than 12 attempts.',
-        points: 'Colour shows points from the floor divided by attempts. Patterned squares have fewer than 12 attempts.'
+        share: 'Each square’s share of all attempts, including shots outside the map.',
+        per100: 'Attempts per 100 shots, including shots outside the map. Both courts use the same scale.',
+        attempts: 'Attempts per square. Both courts use the same scale.',
+        rate: 'Make rate. Patterned squares have fewer than 12 attempts.',
+        points: 'Field goal points per attempt. Patterned squares have fewer than 12 attempts.'
     };
     const summaryNote = normalizedComparison() && (metric === 'rate' || metric === 'points')
         ? ' The selected area also shows attempts, makes and points per 100 shots.' : '';
@@ -539,7 +540,7 @@ function renderAreas() {
     $('area-rows').replaceChildren(...index.zones.flatMap((_, zone) => areaTableRows(zone)));
     $('area-total').replaceChildren(...areaTableRows(null));
     $('area-summary').textContent = model.views.map(({data}, i) => (comparing ? `${seasons[i]}: ` : '') + areaSentence(data)).join(' ');
-    $('area-note').textContent = 'Tap an area to outline it on the court. Bold marks the most shots and the most points per shot.';
+    $('area-note').textContent = 'Select an area to highlight it on the court.';
     if (focused !== null) $('area-rows').querySelector(`button[data-zone="${focused}"]`)?.focus();
 }
 
@@ -707,17 +708,15 @@ async function refresh(opening = {}) {
         renderHeadline();
         renderTeam();
         const period = currentPeriod();
-        const workspace = new URL($('open-workspace').getAttribute('href').split('?')[0], location.href);
-        workspace.searchParams.set('feed', period.years[0] < 2002 ? 'wnba' : 'espn');
-        if ($('team').value !== 'all') workspace.searchParams.set('teamName', $('team').selectedOptions[0].textContent);
-        if ($('player').value !== 'all') workspace.searchParams.set('playerName', $('player').selectedOptions[0].textContent);
-        if (model.side === 'allowed') workspace.searchParams.set('side', 'def');
-        if (!period.all) {
-            workspace.searchParams.set('from', period.years[0]);
-            workspace.searchParams.set('to', period.years.at(-1));
-        }
-        if ($('phase').value !== 'all') workspace.searchParams.set('phase', $('phase').value === '1' ? 'playoffs' : 'regular');
-        $('open-workspace').href = workspace.href;
+        syncTeamTools({
+            feed: period.years[0] < 2002 ? 'wnba' : 'espn',
+            from: String(period.years[0]), to: String(period.years.at(-1)),
+            teamName: $('team').value === 'all' ? '' : $('team').selectedOptions[0].textContent,
+            playerName: $('player').value === 'all' ? '' : $('player').selectedOptions[0].textContent,
+            phase: {all:'both', '0':'regular', '1':'playoffs'}[$('phase').value],
+            side: model.side === 'allowed' ? 'def' : 'off',
+            category: $('shot-type').value === 'all' ? '' : $('shot-type').selectedOptions[0].textContent
+        });
         if (period.label !== renderedPeriod) {
             renderedPeriod = period.label;
             for (const update of seasonViews) update(period);

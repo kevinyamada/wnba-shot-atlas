@@ -43,3 +43,26 @@
 #coach-results caption { text-align:left; font-weight:650; padding:.5rem 0; }
 @media(max-width:48rem){.ws-layout {grid-template-columns:minmax(0,1fr);} .ws-layout aside {margin-top:.2rem;}.fields {grid-template-columns:repeat(2,minmax(0,1fr));}.top-fields label:first-child {grid-column:1/-1;}.ws-intro {flex-wrap:wrap;}.ws-totals {grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:24rem){.views {grid-template-columns:minmax(0,1fr);}.ws-layout aside table {font-size:.82rem;} .ws-totals strong {font-size:1.2rem;}}
+
+/* The Atlas mounts one tool at a time and keeps selections when switching. */
+#workspace[data-view] { width:100%; margin:0; padding:0; }
+#workspace[data-view] > #open-files,
+#workspace[data-view] > #coach,
+#workspace[data-view] > #personnel,
+#workspace[data-view]:not([data-view="compare"]) > #results,
+#workspace[data-view="impact"] #personnel > details:last-child,
+#workspace[data-view="rookies"] #personnel > details:first-child,
+#workspace[data-view] #personnel > details > summary,
+#workspace[data-view] #coach > details > summary { display:none; }
+#workspace[data-view="files"] > #open-files,
+#workspace[data-view="plays"] > #coach,
+#workspace[data-view="impact"] > #personnel,
+#workspace[data-view="rookies"] > #personnel { display:block; }
+#workspace[data-view="files"]:has(#importer:not([hidden])) > #open-files { display:none; }
+#workspace[data-view="files"][data-feed="private"] > #results { display:block; }
+#workspace[data-view="files"] .ws-filters:has(#forget[hidden]) { display:none; }
+#workspace:is([data-view="impact"],[data-view="rookies"]) > :is(.ws-filters,#status),
+#workspace[data-view="plays"] .top-fields label:last-child,
+#workspace[data-view="plays"] #additional .fields label:not(:first-child),
+#workspace[data-view="plays"] #additional .caption { display:none; }
+#workspace[data-view] #coach > details, #workspace[data-view] #personnel > details { margin:0; padding:0; border:0; }

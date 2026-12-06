@@ -3,7 +3,6 @@ const MISSING = new Set(['', 'NA', 'N/A', 'NaN', 'nan', 'NULL', 'null']);
 const clean = raw => { const value = String(raw ?? '').trim(); return MISSING.has(value) ? '' : value; };
 const norm = raw => clean(raw).toLowerCase().replace(/[^a-z0-9]/g, '');
 const num = raw => { const v = clean(raw); return v && Number.isFinite(Number(v)) ? Number(v) : null; };
-const byId = id => document.getElementById(id);
 const numberFormat = new Intl.NumberFormat('en');
 const plural = (count, word) => numberFormat.format(count) + ' ' + word + (count === 1 ? '' : 's');
 const gameKey = (...parts) => JSON.stringify(parts);
@@ -402,7 +401,7 @@ function fieldSelect(key,caption,headers,selected) {
   el.value=String(selected ?? -1);label.append(el);return label;
 }
 
-function mappingControls(current) {
+function mappingControls(current,byId) {
   const container=byId('mapping-fields');container.replaceChildren();
   const mode=document.createElement('label');mode.append(document.createTextNode('File format'));
   const format=document.createElement('select');format.id='import-format';
@@ -426,7 +425,7 @@ function mappingControls(current) {
   more.style.gridColumn='1 / -1';container.append(more);
 }
 
-function mappingOptions(file) {
+function mappingOptions(file,byId) {
   const fields=Object.fromEntries(fieldDefinitions.map(([key])=>[key,Number(byId('map-'+key).value)]));
   fields.tags=Array.from(byId('map-tags').selectedOptions,o=>Number(o.value));
   return {fields,coords:byId('coords').value,source:byId('import-format').value,
@@ -457,7 +456,8 @@ function countsMessage(s) {
   return notes.join(' · ');
 }
 
-export function setupImporter({onChange=()=>{}}={}) {
+export function setupImporter({onChange=()=>{},root=document}={}) {
+  const byId=id=>root.getElementById(id);
   const panel=byId('importer'),drop=byId('drop-area'),mapping=byId('mapping'),status=byId('import-status');
   const browse=byId('local-files'),use=byId('apply-file'),skip=byId('skip-file'),preview=byId('preview-text');
   const files=[],queue=[],groups=new Map();
@@ -489,7 +489,7 @@ export function setupImporter({onChange=()=>{}}={}) {
   function updatePreview() {
     if(!active || busy)return;
     try {
-      const config=mappingOptions(active.file);checkColumns(config);
+      const config=mappingOptions(active.file,byId);checkColumns(config);
       const limited={headers:active.headers,rows:active.rows.slice(0,500)};
       const mapped=mapRecords(limited,config);
       if(config.complete && (mapped.stats.conflictingTurns||mapped.stats.incompleteTurns))
@@ -515,7 +515,7 @@ export function setupImporter({onChange=()=>{}}={}) {
       if(token!==generation)return;
       if (files.some(x=>x.hash===parsed.hash)) throw new Error(file.name+' is already open.');
       const guess=guessColumns(parsed.headers);
-      active={file,guess,...parsed};mappingControls(active);
+      active={file,guess,...parsed};mappingControls(active,byId);
       byId('coords').value=guess.coords;
       const yearMatch=/(?:^|[^0-9])((?:19|20)[0-9]{2})(?:[^0-9]|$)/.exec(file.name);
       byId('fallback-year').value=yearMatch&&yearOf(yearMatch[1])?yearMatch[1]:'';
@@ -550,7 +550,7 @@ export function setupImporter({onChange=()=>{}}={}) {
     if(!active||busy)return;
     const file=active.file;
     try {
-      const config=mappingOptions(file);checkColumns(config);
+      const config=mappingOptions(file,byId);checkColumns(config);
       const g=groups.get(config.source)||{entries:[],turnIds:new Set(),eventIds:new Set(),teamGames:new Map(),completeGames:new Set()};
       const imported=mapRecords(active,{...config,excludeEvents:g.eventIds});
       const s=imported.stats;

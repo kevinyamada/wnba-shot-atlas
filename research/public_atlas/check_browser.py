@@ -753,7 +753,7 @@ def verify(browser, url):
     browser.call('Page.navigate', {'url': url})
     browser.wait(ready)
     assert js("document.documentElement.dataset.theme") == 'light'
-    assert js("[...document.querySelectorAll('.tabs a')].map(a => a.textContent)") == ['Atlas', 'Opponent scout', 'Methods lab']
+    assert js("[...document.querySelectorAll('.tabs a')].map(a => a.textContent)") == ['Atlas', 'Team tools', 'Opponent scout', 'Research']
     assert js("document.querySelector('#season').value") == 'all'
     combined_first = "document.getElementById('phase').selectedIndex === 0 && document.getElementById('phase').options[0].value === 'all'"
     assert js(combined_first)
@@ -1088,7 +1088,7 @@ def verify_challenge(browser, base):
     browser.wait("document.querySelector('#shot-challenge:not([hidden]) .challenge-dots')?.children.length === 100")
     assert js("!!document.querySelector('#headline + #matchup-scout + #team-mix-map + .more-list #topic-shots #more-history')")
     browser.wait("document.querySelector('#topic-models').open && document.querySelector('#more-challenge').open && document.querySelector('#shot-challenge').checkVisibility()")
-    assert js("document.querySelector('#shot-challenge .challenge-source').href") == base + 'lab/#forecast-errors'
+    assert js("document.querySelector('#shot-challenge .challenge-source').href") == base + '#forecast-errors'
     outcomes = set()
     for period, rows in [('All three', data['regions']), *((str(s['season']), s['regions']) for s in data['seasons'])]:
         js(f"Array.from(document.querySelectorAll('.challenge-seasons button')).find(b => b.textContent === {json.dumps(period)}).click()")
@@ -1124,7 +1124,7 @@ def verify_mix_map(browser, base):
     teams = json.loads((ROOT / 'explore/data/team-mix-2025.json').read_bytes())['teams']
     js = browser.js
     browser.wait("document.querySelectorAll('#team-mix-map:not([hidden]) [data-team]').length === 13")
-    assert js("document.querySelector('#team-mix-map a').href") == base + 'study/shot-mix/#other-teams'
+    assert js("document.querySelector('#team-mix-map a').href") == base + '#shot-mix-study/other-teams'
     assert js("document.getElementById('mix-team').value") == '6'
     assert not js("document.querySelector('.mix-details').open")
     assert not js("document.querySelector('.mix-figure svg').checkVisibility()")

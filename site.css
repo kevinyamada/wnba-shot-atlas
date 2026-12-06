@@ -92,3 +92,10 @@ header.masthead {
   .reading details[data-print-open] { display:block !important; }
   .reading .footer { font-size:9pt; }
 }
+
+.atlas-fold { margin-block:1rem; padding:.85rem 0; border-block-start:1px solid var(--line); }
+.atlas-fold > summary { cursor:pointer; color:var(--deep); font:650 1.06rem/1.5 var(--sans); }
+.tool-picker { display:flex; gap:.65rem; align-items:center; margin-block:1rem; }
+.tool-picker select { max-width:100%; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:.3rem; padding:.45rem; }
+#tool-status:empty, #lab-status:empty { display:none; }
+.atlas-report { border:0; display:block; width:100%; min-height:10rem; }

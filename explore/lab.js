@@ -307,13 +307,13 @@ function forecastErrors(data) {
     const links = el('p');
     const cells = el('a', 'Download cell totals (CSV)');
     cells.download = 'heldout_cells.csv';
-    cells.href = '../research/results/public_atlas/methods_lab/heldout_cells.csv';
+    cells.href = new URL('../research/results/public_atlas/methods_lab/heldout_cells.csv', import.meta.url).href;
     const result = el('a', 'Download regional results (JSON)');
     result.download = 'heldout-spatial.json';
-    result.href = '../explore/data/heldout-spatial.json';
+    result.href = new URL('../explore/data/heldout-spatial.json', import.meta.url).href;
     const games = el('a', 'Download game-by-region totals (CSV)');
     games.download = 'heldout_game_regions.csv';
-    games.href = '../research/results/public_atlas/methods_lab/heldout_game_regions.csv';
+    games.href = new URL('../research/results/public_atlas/methods_lab/heldout_game_regions.csv', import.meta.url).href;
     links.append(cells, ' · ', games, ' · ', result);
     details.append(links);
     section.append(details);
@@ -385,7 +385,7 @@ function revealLabSection() {
 
 window.addEventListener('hashchange', revealLabSection);
 
-async function start() {
+export async function startLab() {
     const read = name => fetch(new URL(`data/${name}.json?lab=2`, import.meta.url)).then(response => {
         if (!response.ok) throw new Error(`Could not load ${name}`);
         return response.json();
@@ -399,7 +399,7 @@ async function start() {
         fold(ensemble(data), 'lab-ensemble'), fold(structure(data), 'lab-structure'), fold(density(data, index.court), 'lab-shot-volume'));
     $('lab-content').hidden = false;
     $('lab-status').textContent = '';
-    document.body.dataset.ready = 'true';
+    if (document.querySelector('main#lab')) document.body.dataset.ready = 'true';
     revealLabSection();
     const heldout = await heldoutRequest;
     if (heldout?.manifestSha256 === index.manifestSha256) {
@@ -411,7 +411,7 @@ async function start() {
     }
 }
 
-start().catch(error => {
+if (document.querySelector('main#lab')) startLab().catch(error => {
     $('lab-status').textContent = 'The methods lab could not load. Reload this page to try again.';
     console.error(error);
 });
