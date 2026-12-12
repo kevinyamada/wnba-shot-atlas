@@ -1021,34 +1021,60 @@ def verify(browser, url):
 
 def verify_matchup_scout(browser, base):
     js = browser.js
+    def change(ident, value):
+        js(f"(()=>{{const select=document.getElementById('{ident}');select.value='{value}';select.dispatchEvent(new Event('change'));}})()")
+        browser.wait("document.querySelector('.scout-result')?.hidden===false")
+
+    for path in ('', 'explore/'):
+        browser.call('Page.navigate', {'url':base + path + '?season=2017'})
+        browser.wait("document.querySelector('#scout-tab')?.href.endsWith('scout/?season=2017') && document.body?.dataset.ready==='true'")
+        assert not js("!!document.querySelector('#matchup-scout')")
+    js("document.querySelector('#scout-tab').click()")
+    browser.wait("document.querySelector('#scout-year')?.value==='2017' && document.querySelector('.scout-result')?.hidden===false")
+    assert js("document.querySelector('.tabs [aria-current=page]').textContent") == 'Opponent scout'
+    assert js("[...document.querySelector('#scout-year').options].map(o=>+o.value)") == list(range(2026,2010,-1))
+    assert not js("!!document.querySelector('#scout-game')")
+    for year in range(2011,2027):
+        change('scout-year',year)
+        pack = json.loads((ROOT / f'explore/data/matchup-scout-{year}.json').read_bytes())
+        assert js("Object.fromEntries([...document.querySelector('#scout-us').options].map(o=>[o.value,o.textContent]))") == pack['teams']
+        assert str(year) in js("document.querySelector('.scout-period').textContent")
+        assert js("document.querySelector('.replay-check').hidden") == (year < 2025)
+        assert js("document.querySelector('.scout-data').href").endswith(f'matchup-scout-{year}.json')
+        assert js("document.querySelector('.scout-court').dataset.area === document.querySelector('#scout-area').value")
+        assert js("document.querySelector('#scout-us').value !== document.querySelector('#scout-them').value")
     browser.call('Page.navigate', {'url':base + '?season=2026#matchup-scout'})
-    browser.wait("document.querySelector('.replay-lead')?.checkVisibility() && document.querySelector('#scout-game').value==='401856939'")
-    assert 'protect the basket' in js("document.querySelector('.replay-lead').textContent")
+    browser.wait("document.querySelector('#scout-us')?.value==='131935' && document.querySelector('.scout-lead')?.checkVisibility()")
+    assert 'protect the basket' in js("document.querySelector('.scout-lead').textContent")
     assert js("document.querySelector('.scout-court').dataset.area") == '0'
-    assert js("document.querySelector('.replay-outcome').textContent") == ''
-    assert not js("document.querySelector('.scout-details').checkVisibility()")
-    assert js("[...document.querySelectorAll('.replay-chart strong')].map(e=>e.textContent)") == ['30.0%','39.6%']
+    assert 'Kamilla Cardoso' in js("document.querySelector('.scout-watch-player').textContent")
+    assert js("[...document.querySelectorAll('.scout-bars strong')].map(n=>n.textContent)") == ['36','33','27']
+    assert not js("document.querySelector('.replay-check').open")
+    js("document.querySelector('.replay-check summary').click()")
+    browser.wait("document.querySelector('.replay-games [aria-pressed=true]')?.value==='401856939'")
+    assert '40 of every 100' in js("document.querySelector('.replay-pick').textContent")
+    assert js("document.querySelector('#game-result').hidden")
     js("document.querySelector('#show-result').click()")
-    assert '28 of 75' in js("document.querySelector('.replay-outcome').textContent")
+    assert '28 of 75' in js("document.querySelector('#game-result').textContent")
     js("document.querySelector('#include-defense').click()")
-    assert js("document.querySelector('.scout-court').dataset.area") == '1'
-    assert '11 of 75' in js("document.querySelector('.replay-outcome').textContent")
-    browser.select('scout-game','401856970')
-    assert js("document.querySelector('.replay-outcome').textContent") == ''
+    assert '11 of 75' in js("document.querySelector('#game-result').textContent")
+    assert js("document.querySelector('.scout-court').dataset.area") == '0'
+    js("document.querySelectorAll('.replay-games button')[1].click()")
+    assert js("document.querySelector('#game-result').hidden")
     js("document.querySelector('[data-scout-side=attack]').click()")
-    assert js("document.querySelector('#scout-game').value") == '401856970'
+    assert 'Toronto' in js("document.querySelector('.replay-pick').textContent")
     browser.call('Emulation.setDeviceMetricsOverride',{'width':320,'height':770,'deviceScaleFactor':1,'mobile':True})
     browser.wait('document.documentElement.scrollWidth <= innerWidth')
-    browser.select('scout-game','season')
-    assert js("document.querySelector('.scout-area-picker').checkVisibility() && !document.querySelector('.replay').checkVisibility()")
+    js("document.querySelector('.scout-details summary').click()")
+    browser.wait('document.documentElement.scrollWidth <= innerWidth')
     browser.call('Emulation.clearDeviceMetricsOverride')
-    print('PREGAME_REPLAY_VERIFIED court, forecast, defense switch, results, game changes and mobile',flush=True)
+    print('PREGAME_REPLAY_VERIFIED separate scout, both Atlas links, 16 season lists, shot areas, results and mobile',flush=True)
     for year, us, them, side, zone in [(2026,131935,19,'defend',0), (2025,6,8,'attack',4)]:
         data = json.loads((ROOT / f'explore/data/matchup-scout-{year}.json').read_bytes())
         link = f'#matchup-scout/{year}/{us}/{them}/{side}/{zone}'
         browser.call('Page.navigate', {'url':base + link})
         browser.wait(f"document.querySelector('#scout-year')?.value === '{year}' && document.querySelector('#scout-us')?.value === '{us}' && document.querySelector('#scout-them')?.value === '{them}' && document.querySelector('.scout-result')?.hidden === false && document.querySelector('[data-scout-side][aria-pressed=true]')?.dataset.scoutSide === '{side}'")
-        browser.wait("document.querySelector('#scout-game').value==='season' && document.querySelector('.scout-reading').checkVisibility()")
+        browser.wait("document.querySelector('.scout-reading').checkVisibility()")
         off, defense = (them, us) if side == 'defend' else (us, them)
         card = data['cards'][f'{off}-{defense}']
         opponent = data['teams'][str(them)].rsplit(' ', 1)[0]
@@ -1057,7 +1083,7 @@ def verify_matchup_scout(browser, base):
         assert js("parseFloat(getComputedStyle(document.querySelector('.scout-lead')).fontSize) > parseFloat(getComputedStyle(document.querySelector('.scout-value')).fontSize)")
         ids = js("[...document.querySelector('#scout-them').options].map(o=>o.value)")
         assert str(us) not in ids and len(ids) == len(data['teams'])-1
-        assert js("document.querySelector('.scout-row[aria-pressed=true] .scout-zone').textContent") == data['zones'][zone]
+        assert js("document.querySelector('.scout-row[aria-pressed=true] .scout-zone').textContent") == js("document.querySelector('#scout-area').selectedOptions[0].textContent")
         for z, a in enumerate(card['areas']):
             js(f"document.querySelectorAll('.scout-row')[{z}].click()")
             values = js(f"[...document.querySelectorAll('.scout-row')[{z}].querySelectorAll('[class^=val-]')].map(n=>n.textContent)")
@@ -1072,7 +1098,7 @@ def verify_matchup_scout(browser, base):
             assert plan.startswith(f'Against {opponent}, ') and '%' not in plan
             if year == 2026 and z == 0:
                 assert plan == 'Against Chicago, protect the basket.'
-            assert js("[...document.querySelectorAll('.scout-evidence .scout-value')].map(n=>n.textContent)") == [f'{n}%' for n in rounded]
+            assert js("[...document.querySelectorAll('.scout-bars .scout-value')].map(n=>n.textContent)") == [str(n) for n in rounded]
             assert js("document.getElementById('scout-area').value") == str(z)
             assert js("document.querySelector('.scout-court').dataset.area") == str(z)
             if a['players']:
@@ -1090,18 +1116,18 @@ def verify_matchup_scout(browser, base):
                 assert js("location.hash").endswith(f"/{z}/{player['id']}")
                 js("document.querySelector('.scout-clear').click()")
         assert not js("document.querySelector('.scout-details').open")
-        browser.select('scout-area', 2)
+        change('scout-area', 2)
         assert js("document.querySelector('.scout-court').dataset.area") == '2'
-        assert js("document.querySelector('.scout-row[aria-pressed=true] .scout-zone').textContent") == data['zones'][2]
+        assert js("document.querySelector('.scout-row[aria-pressed=true] .scout-zone').textContent") == 'Midrange shots'
         before = js("document.querySelector('.scout-match').textContent")
         js("document.querySelector('[data-scout-side][aria-pressed=false]').click()")
         assert before != js("document.querySelector('.scout-match').textContent")
         assert js("document.querySelector('.scout-lead').textContent").startswith(f'Against {opponent}, ')
         if year == 2026:
-            browser.select('scout-area', 0)
+            change('scout-area', 0)
             assert js("document.querySelector('.scout-lead').textContent") == 'Against Chicago, look for shots near the basket.'
-            browser.select('scout-area', 1)
-            assert js("document.querySelector('.scout-lead').textContent") == 'Against Chicago, prepare for other shots first.'
+            change('scout-area', 1)
+            assert js("document.querySelector('.scout-lead').textContent") == 'Against Chicago, look for a shot somewhere else first.'
     print('MATCHUP_SCOUT_VERIFIED visible settings, coaching advice, both seasons, both sides, ten area samples, personnel and play links', flush=True)
 
 
@@ -1109,7 +1135,7 @@ def verify_challenge(browser, base):
     data = json.loads((ROOT / 'explore/data/heldout-spatial.json').read_bytes())
     js = browser.js
     browser.wait("document.querySelector('#shot-challenge:not([hidden]) .challenge-dots')?.children.length === 100")
-    assert js("!!document.querySelector('#headline + #matchup-scout + #team-mix-map + .more-list #topic-shots #more-history')")
+    assert js("!!document.querySelector('#headline + #team-mix-map + .more-list #topic-shots #more-history')")
     browser.wait("document.querySelector('#topic-models').open && document.querySelector('#more-challenge').open && document.querySelector('#shot-challenge').checkVisibility()")
     assert js("document.querySelector('#shot-challenge .challenge-source').href") == base + '#forecast-errors'
     outcomes = set()

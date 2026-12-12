@@ -1,6 +1,8 @@
 # Does scouting the defense help predict where a team will shoot?
 
-[Replay a game](https://kevinyamada.github.io/wnba-shot-atlas/?season=2026#matchup-scout) · [Game data](../../explore/data/scout-replay.json) · [Forecast code](scout_replay.py) · [Independent recount](verify_scout_replay.py)
+[Replay a game](https://kevinyamada.github.io/wnba-shot-atlas/scout/?season=2026) · [Game data](../../explore/data/scout-replay.json) · [Forecast code](scout_replay.py) · [Independent recount](verify_scout_replay.py)
+
+Choose 2025 or 2026 in Opponent scout, then open **What did we expect before each game?** Select a meeting to compare the prediction with the actual shots. The main season view stays separate.
 
 For each team, pick the one court area where its share of shots is expected to exceed the WNBA average by the most. A call counts as a hit if that team actually shoots from the chosen area more often than the league did before that game. Several areas can beat the average in one game. This checks a scouting priority, not whether the area ranked first in total attempts.
 

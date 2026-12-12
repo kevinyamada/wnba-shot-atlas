@@ -36,7 +36,11 @@ def season(year):
     assert games.index.is_unique
     schedule = pd.read_csv(DERIVED / f'games_{year}.csv').query("scope == 'regular'").set_index('game_id')
     pd.testing.assert_frame_equal(games[['game_date','home_id','away_id']].sort_index(),
-                                  schedule[['game_date','home_id','away_id']].sort_index(), check_dtype=False)
+                                  schedule.loc[games.index, ['game_date','home_id','away_id']].sort_index(), check_dtype=False)
+    missing_games = len(schedule) - len(games)
+    assert missing_games >= 0
+    if year >= 2025:
+        assert missing_games == 0
     labels = json.loads((SITE / f'{year}.json').read_bytes())['teams']
     teams = sorted(shots.team_id.unique())
     shape = (len(teams), len(teams), len(ZONES), 2)
@@ -50,9 +54,10 @@ def season(year):
         check_pack(year, cube, teams, allowed)
 
     team_games = shots.groupby('team_id').game_id.nunique()
-    assert shots[['clock_display_value','period_number','athlete_name_1','player_id','type_text']].notna().all().all()
-    assert shots.player_id.ne(0).all()
-    names = shots.groupby('player_id').athlete_name_1.last().to_dict()
+    assert shots[['clock_display_value','period_number','player_id','type_text']].notna().all().all()
+    names = shots.loc[shots.player_id.ne(0)].dropna(subset=['athlete_name_1']).groupby('player_id').athlete_name_1.last().to_dict()
+    # Uncredited shots still count in the team totals and in the examples.
+    shots['athlete_name_1'] = shots.athlete_name_1.fillna(shots.player_id.map(names)).fillna('Unknown shooter')
     clocks = shots.clock_display_value.str.extract(r'^(\d+):(\d+(?:\.\d+)?)$').astype(float)
     assert clocks.notna().all().all()
     shots['seconds'] = 60 * clocks[0] + clocks[1]
@@ -86,7 +91,7 @@ def season(year):
             assert outside[0][:,0].sum() == len(nonmeeting)
             assert outside[1][:,0].sum() == len(shots[shots.defense.eq(b) & shots.team_id.ne(a)])
             assert outside[2][:,0].sum() == len(shots[~shots.game_id.isin(h2h.game_id)])
-            personnel = nonmeeting.groupby(['zone','player_id']).size().rename('n').reset_index()
+            personnel = nonmeeting[nonmeeting.player_id.isin(names)].groupby(['zone','player_id']).size().rename('n').reset_index()
             personnel = personnel.sort_values(['n','player_id'], ascending=[False,True])
             areas = []
             for z in range(5):
@@ -102,11 +107,11 @@ def season(year):
                                              len(games)-meetings,meetings], areas=areas)
     return dict(season=year, manifestSha256=manifest_digest(), teams={str(t):labels[str(t)] for t in teams},
                 games={str(k):[r.game_date,int(r.away_id),int(r.home_id)] for k,r in games.sort_index().iterrows()},
-                zones=list(ZONES[:5]), seasonShots=len(shots), cards=cards)
+                zones=list(ZONES[:5]), seasonShots=len(shots), missingGames=missing_games, cards=cards)
 
 
 if __name__ == '__main__':
-    for year in (2025, 2026):
+    for year in range(2011, 2027):
         data = season(year)
         write_json(SITE / f'matchup-scout-{year}.json', data)
         print(f"SCOUT_VERIFIED {year}: {data['seasonShots']:,} attempts, {len(data['games'])} games, "

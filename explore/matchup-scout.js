@@ -1,22 +1,22 @@
-import { scoutReplay } from './scout-replay.js';
+import { scoutReplay } from './scout-replay.js?v=2';
 const number = new Intl.NumberFormat('en-CA');
 const share = (n, total) => total ? 100 * n / total : 0;
 const pct = n => n.toFixed(1) + '%';
 const short = name => name.split(' ').at(-1);
-const city = name => name.split(' ').slice(0, -1).join(' ') || name;
+const city = name => name.replace(/ (?:Silver )?[^ ]+$/, '') || name;
 const locations = [
     {name:'Near the basket', place:'within 4 feet of the basket', shots:'shots near the basket', defend:'protect the basket'},
-    {name:'Short two point shots', place:'between 4 and 10 feet from the basket', shots:'short two point shots', defend:'contest the short shots just outside the basket'},
+    {name:'4 to 10 feet', place:'between 4 and 10 feet from the basket', shots:'shots from 4 to 10 feet', defend:'challenge short shots near the basket'},
     {name:'Midrange shots', place:'from midrange, inside the three point line', shots:'midrange shots', defend:'get a hand up on midrange shots'},
     {name:'Corner threes', place:'from the corners beyond the three point line', shots:'corner threes', defend:'stay close to the corner shooters'},
-    {name:'Threes outside the corners', place:'from beyond the three point line, outside the corners', shots:'threes from the wings and the top', defend:'stay with shooters on the wings and up top'}
+    {name:'Wing and top threes', place:'from beyond the three point line, outside the corners', shots:'threes from the wings and the top', defend:'guard the three point line on the wings and up top'}
 ];
 const questions = [
-    'What opens the path to the rim: a cut, a roll or an offensive rebound? Who is in position to help?',
+    'Who gets to the basket, and who helps defend them?',
     'Who creates the short shot, and does the ball handler finish or find a teammate?',
     'Which coverages lead to a midrange attempt, and who takes it?',
     'What draws the corner defender away before the catch?',
-    'Do the above-the-break looks come off the dribble, a screen or a kick-out?'
+    'Do the shooters dribble first or shoot as soon as they catch the ball?'
 ];
 function el(tag, text, cls) {
     const node = document.createElement(tag);
@@ -30,22 +30,34 @@ function fill(select, teams, wanted, fallback, exclude) {
     select.value = [wanted, fallback, sorted[0][0]].find(id => sorted.some(([key]) => key === id));
 }
 function saved() {
-    const m = location.hash.match(/^#matchup-scout\/(2025|2026)\/(\d+)\/(\d+)\/(attack|defend)\/([0-4])(?:\/(\d+))?$/);
+    const m = location.hash.match(/^#matchup-scout\/(201[1-9]|202[0-6])\/(\d+)\/(\d+)\/(attack|defend)\/([0-4])(?:\/(\d+))?$/);
     return m && {year:m[1], us:m[2], them:m[3], side:m[4], zone:Number(m[5]), player:m[6]};
 }
 function shotLine(counts) {
-    return counts[0] ? (counts[1] / counts[0]).toFixed(2) + ' field-goal points per shot' : 'no attempts';
+    return counts[0] ? (counts[1] / counts[0]).toFixed(2) + ' points per shot' : 'no attempts';
 }
 
 function gamePlan(side, area, zone) {
     const defending = side === 'defend';
-    const gap = area.off - area.allowed;
-    if (Math.max(area.off, area.allowed) <= area.league - 3) return 'prepare for other shots first';
-    if (area.overlap >= 3 || (defending ? gap >= 3 : gap <= -3)) {
+    if (Math.max(area.off,area.allowed) <= area.league - 3) {
+        return defending ? 'focus on other areas first' : 'look for a shot somewhere else first';
+    }
+    if (area.overlap >= 3 || (defending ? area.off-area.allowed : area.allowed-area.off) >= 3) {
         return defending ? zone.defend : 'look for ' + zone.shots;
     }
-    if (!defending && gap >= 3) return 'have a second option ready if ' + zone.shots + ' aren’t open';
-    return defending ? 'use your usual coverage on ' + zone.shots : 'take ' + zone.shots + ' when they’re open';
+    if (!defending && area.off-area.allowed >= 3) return 'have a backup plan for ' + zone.shots;
+    return defending ? 'stick to your usual defense' : 'take ' + zone.shots + ' when open';
+}
+
+function comparisonRow(label, value) {
+    const row = el('div',undefined,'shot-share-row');
+    const bar = el('span',undefined,'shot-share-bar');
+    bar.setAttribute('aria-hidden','true');
+    const fill = el('i');
+    fill.style.width = value + '%';
+    bar.append(fill);
+    row.append(el('span',label),bar,el('strong',String(Math.round(value)),'scout-value'));
+    return row;
 }
 
 export function matchupScout(section, load, paintArea, loadReplay) {
@@ -58,14 +70,9 @@ export function matchupScout(section, load, paintArea, loadReplay) {
     let pack, side = 'defend', selected = 0, playerId, version = 0;
     areaPicker.replaceChildren(...locations.map(({name}, zone) => new Option(name, String(zone))));
 
-    const replay = scoutReplay(section, loadReplay, zone => {
-        if (zone === null && pack) {
-            court.setAttribute('aria-label', 'Half court with ' + locations[selected].name.toLowerCase() + ' highlighted.');
-        }
-        drawArea();
-    });
+    const replay = scoutReplay(section,loadReplay);
     function drawArea() {
-        if (pack && !result.hidden) paintArea(court, pack.season, replay.area ?? selected);
+        if (pack && !result.hidden) paintArea(court, pack.season, selected);
     }
     new ResizeObserver(drawArea).observe(court);
     new MutationObserver(drawArea).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
@@ -75,7 +82,7 @@ export function matchupScout(section, load, paintArea, loadReplay) {
         if (playerId) parts.push(playerId);
         return '#' + parts.join('/');
     }
-    function render(requested, who, overview = false) {
+    function render(requested, who) {
         const offense = side === 'defend' ? them.value : us.value;
         const defense = side === 'defend' ? us.value : them.value;
         const offName = short(pack.teams[offense]), defName = short(pack.teams[defense]);
@@ -94,7 +101,9 @@ export function matchupScout(section, load, paintArea, loadReplay) {
         playerId = activePlayer?.id;
         const ceiling = Math.max(10, 10 * Math.ceil(Math.max(...areas.flatMap(a => [a.off,a.allowed,a.league])) / 10));
         find('.scout-match').textContent = pack.teams[offense] + ' vs. ' + pack.teams[defense];
-        find('.scout-period').textContent = pack.season + ' regular season · Against other teams';
+        const missing = pack.missingGames || 0;
+        find('.scout-period').textContent = pack.season + ' regular season against other teams.' +
+            (missing ? ' Shot records are missing for ' + missing + (missing === 1 ? ' league game.' : ' league games.') : '');
         find('.scout-off-key').textContent = offName + ' took';
         find('.scout-def-key').textContent = defName + ' allowed';
         find('.scout-scale').textContent = '0–' + ceiling + '% of shots';
@@ -103,16 +112,29 @@ export function matchupScout(section, load, paintArea, loadReplay) {
         const {name:areaName, place} = zone;
         const offCity = city(pack.teams[offense]), defCity = city(pack.teams[defense]);
         find('.scout-lead').textContent = 'Against ' + city(pack.teams[them.value]) + ', ' + gamePlan(side, area, zone) + '.';
-        const percent = value => el('strong', Math.round(value) + '%', 'scout-value');
-        find('.scout-evidence').replaceChildren(offCity + ' took ', percent(area.off), ' of its shots ' + place + '. ',
-            defCity + '’s opponents took ', percent(area.allowed), ' there. The WNBA average was ', percent(area.league), '.');
+        const subject = side === 'attack' ? defCity + ' allowed ' : offCity + ' took ';
+        const rate = side === 'attack' ? area.allowed : area.off;
+        find('.scout-evidence').textContent = subject + Math.round(rate) + ' of every 100 shots ' + place +
+            '. The WNBA average was ' + Math.round(area.league) + '.';
+        find('.scout-unit').textContent = 'Shots here out of every 100';
+        find('.scout-bars').replaceChildren(
+            comparisonRow(offCity + ' took',area.off),
+            comparisonRow(defCity + ' allowed',area.allowed),
+            comparisonRow('WNBA average',area.league));
         areaPicker.value = String(selected);
         court.setAttribute('aria-label', 'Half court with ' + areaName.toLowerCase() + ' highlighted.');
         drawArea();
-        const star = activePlayer || current.players[0];
+        const star = current.players[0];
+        const watch = find('.scout-watch-player');
+        watch.replaceChildren();
+        if (star) {
+            const action = side === 'defend' ? 'Watch ' : 'Look for ';
+            watch.append(el('strong',action + star.name + '.'),
+                ' She took ' + Math.round(share(star.attempts,current.off[0])) + '% of ' + offCity + '’s shots here.');
+        }
         find('.scout-star').textContent = star?.name || 'No shooter recorded';
         find('.scout-star-note').textContent = star ? star.attempts + ' of the team’s ' + number.format(current.off[0]) + ' shots ' + place + ' against other opponents.' : '';
-        const cue = star?.plays[0] || (!activePlayer && current.plays[0]);
+        const cue = (activePlayer || star)?.plays[0] || (!activePlayer && current.plays[0]);
         const cueBox = find('.scout-cue');
         cueBox.replaceChildren();
         find('.scout-cue-note').textContent = '';
@@ -129,7 +151,7 @@ export function matchupScout(section, load, paintArea, loadReplay) {
         for (const a of areas) {
             const row = rows.children[a.z];
             row.setAttribute('aria-pressed', String(a.z === selected));
-            row.querySelector('.scout-zone').textContent = pack.zones[a.z];
+            row.querySelector('.scout-zone').textContent = locations[a.z].name;
             for (const [cls, value] of [['off',a.off],['def',a.allowed],['league',a.league]]) {
                 row.querySelector('.spot-' + cls).style.left = (100 * value / ceiling) + '%';
                 row.querySelector('.val-' + cls).textContent = pct(value);
@@ -139,7 +161,7 @@ export function matchupScout(section, load, paintArea, loadReplay) {
             line.style.width = (100 * Math.abs(a.off-a.allowed) / ceiling) + '%';
             row.setAttribute('aria-label', pack.zones[a.z] + ', ' + offName + ' took ' + pct(a.off) + ', ' + defName + ' allowed ' + pct(a.allowed) + ', league ' + pct(a.league));
         }
-        find('.scout-area-title').textContent = pack.zones[selected];
+        find('.scout-area-title').textContent = zone.name;
         find('.scout-question').textContent = questions[selected];
         find('.scout-personnel-title').textContent = offName + ' shooters to review';
         const players = find('.scout-players');
@@ -156,7 +178,7 @@ export function matchupScout(section, load, paintArea, loadReplay) {
             item.append(button, el('span',number.format(player.attempts) + ' shots · ' + pct(share(player.attempts, current.off[0]))));
             players.append(item);
         }
-        if (!current.players.length) players.append(el('li','No attempts in this area.'));
+        if (!current.players.length) players.append(el('li','No shooters listed here.'));
         find('.scout-volume').textContent = offName + ' took ' + number.format(current.off[0]) + ' here (' + shotLine(current.off) + '). ' + defName + ' allowed ' + number.format(current.allowed[0]) + ' (' + shotLine(current.allowed) + ').';
         find('.scout-met').textContent = card.shots[3] ? 'In ' + card.games[3] + ' meetings, ' + offName + ' took ' + current.met[0] + ' of ' + card.shots[3] + ' shots here (' + pct(share(current.met[0],card.shots[3])) + ', ' + shotLine(current.met) + ').' : 'These teams did not meet this season.';
         find('.scout-film-title').textContent = activePlayer ? 'Game logs for ' + activePlayer.name : 'Game logs';
@@ -178,24 +200,25 @@ export function matchupScout(section, load, paintArea, loadReplay) {
         find('.scout-data').href = new URL('data/matchup-scout-' + pack.season + '.json', import.meta.url);
         fallback.hidden = true;
         find('.scout-action-status').textContent = '';
-        if (location.hash.startsWith('#matchup-scout/')) {
-            history.replaceState(history.state, '', Number.isInteger(requested) || overview ? linkHash() : '#matchup-scout');
-        }
-        replay.update({year:pack.season, key:offense + '-' + defense, defending:side === 'defend',
-            offName:offCity, defName:defCity, locations, overview:overview || Number.isInteger(requested)});
+        const url = new URL(location.href);
+        url.search = '';
+        url.hash = linkHash();
+        history.replaceState(history.state, '', url.href);
+        replay.update({year:pack.season, key:offense + '-' + defense, offName:offCity, defName:defCity, locations});
     }
     function matchup(wanted) {
         fill(them,pack.teams,wanted,'19',us.value);
-        render(undefined, undefined, find('#scout-game').value === 'season');
+        render();
     }
-    async function open(state, anchor = false) {
+    async function open(state) {
         const request = ++version;
         const year = state.year;
         season.value = year;
         status.textContent = 'Loading ' + year + ' matchups…';
         find('.scout-retry').hidden = true;
         result.hidden = true;
-        board.hidden = true;
+        us.disabled = them.disabled = true;
+        board.querySelectorAll('button').forEach(button => button.disabled = true);
         try {
             if (!cache.has(year)) cache.set(year, load(year).catch(error => { cache.delete(year); throw error; }));
             const next = await cache.get(year);
@@ -204,14 +227,16 @@ export function matchupScout(section, load, paintArea, loadReplay) {
             fill(us, pack.teams, state.us, year === '2026' ? '131935' : '8');
             fill(them, pack.teams, state.them, '19', us.value);
             side = state.side === 'attack' ? 'attack' : 'defend';
-            render(state.zone, state.player, !!state.overview);
+            render(state.zone, state.player);
             status.textContent = '';
-            board.hidden = false;
+            us.disabled = them.disabled = false;
+            board.querySelectorAll('button').forEach(button => button.disabled = false);
             result.hidden = false;
             drawArea();
-            if (anchor && location.hash.startsWith('#matchup-scout')) section.scrollIntoView();
+            document.body.dataset.ready = 'true';
         } catch (error) {
             if (request !== version) return;
+            console.error(error);
             status.textContent = 'The matchup data could not be loaded.';
             find('.scout-retry').hidden = false;
         }
@@ -229,9 +254,9 @@ export function matchupScout(section, load, paintArea, loadReplay) {
     find('.scout-clear').addEventListener('click',() => { render(selected); find('.scout-players button')?.focus({preventScroll:true}); });
     areaPicker.addEventListener('change', () => render(Number(areaPicker.value)));
     us.addEventListener('change',() => matchup(them.value));
-    them.addEventListener('change',() => render(undefined, undefined, find('#scout-game').value === 'season'));
-    for (const b of section.querySelectorAll('[data-scout-side]')) b.addEventListener('click',() => {side=b.dataset.scoutSide; render(undefined, undefined, find('#scout-game').value === 'season');});
-    function switchYear() { open({year:season.value, us:us.value, them:them.value, side, overview:find('#scout-game').value === 'season'}); }
+    them.addEventListener('change',() => render());
+    for (const b of section.querySelectorAll('[data-scout-side]')) b.addEventListener('click',() => {side=b.dataset.scoutSide; render();});
+    function switchYear() { open({year:season.value, us:us.value, them:them.value, side}); }
     season.addEventListener('change', switchYear);
     find('.scout-retry').addEventListener('click', switchYear);
     find('.scout-share').addEventListener('click', async () => {
@@ -259,25 +284,9 @@ export function matchupScout(section, load, paintArea, loadReplay) {
             document.body.classList.remove('printing-scout');
         }
     });
-    const years = Array.from(season.options, opt => Number(opt.value));
-    let first = true;
-    const showLink = () => {
+    window.addEventListener('hashchange', () => {
         const state = saved();
-        if (state) open(state, true);
-    };
-    window.addEventListener('hashchange', showLink);
-    return period => {
-        const shared = first ? saved() : null;
-        first = false;
-        const year = period.years.filter(y => years.includes(y)).at(-1);
-        if (shared || year) {
-            open(shared || {year: String(year), us: us.value, them: them.value, side}, !!shared || location.hash === '#matchup-scout');
-        } else {
-            ++version;
-            board.hidden = true;
-            result.hidden = true;
-            find('.scout-retry').hidden = true;
-            status.textContent = 'Matchup scouting covers the 2025 and 2026 regular seasons.';
-        }
-    };
+        if (state) open(state);
+    });
+    open(saved() || {year:season.value});
 }

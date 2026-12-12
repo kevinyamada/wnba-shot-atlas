@@ -1,6 +1,5 @@
 import { syncTeamTools } from './atlas-sections.js';
 import {franchiseView} from './franchises.js?v=1';
-import { matchupScout } from './matchup-scout.js?v=5';
 import { teamMixMap } from './team-mix-map.js?v=2';
 import { shotChallenge } from './shot-challenge.js?v=3';
 import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=8';
@@ -708,6 +707,10 @@ async function refresh(opening = {}) {
         renderHeadline();
         renderTeam();
         const period = currentPeriod();
+        const scoutYear = period.years.at(-1);
+        const tab = new URL('../scout/',import.meta.url);
+        if (!period.all && scoutYear >= 2011) tab.searchParams.set('season',scoutYear);
+        $('scout-tab').href = tab.href;
         syncTeamTools({
             feed: period.years[0] < 2002 ? 'wnba' : 'espn',
             from: String(period.years[0]), to: String(period.years.at(-1)),
@@ -893,20 +896,6 @@ async function start() {
     await refresh(openLink());
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
     const matches = data => data.manifestSha256 === index.manifestSha256;
-    followSeason(matchupScout($('matchup-scout'), async year => {
-        const data = await json('data/matchup-scout-' + year + '.json');
-        if (!matches(data)) throw new Error('Matchup source has changed');
-        return data;
-    }, (canvas, year, zone) => {
-        const rule = index.court.eras.find(era => era.first_season <= year && year <= era.last_season);
-        const colours = palette();
-        paintCourt(canvas, index.court, index.grid, [rule], colours, [], null, null, 'share', 1, 0,
-            {zone, rule, fill: colours.accent});
-    }, async () => {
-        const data = await json('data/scout-replay.json');
-        if (!matches(data)) throw new Error('Scouting forecasts use a different source');
-        return data;
-    }));
     json('data/team-mix-2025.json').then(data => {
         if (!matches(data)) return;
         teamMixMap($('team-mix-map'), data);
@@ -999,7 +988,18 @@ async function start() {
         });
 }
 
-start().catch(error => {
+// Keep previously shared matchup links usable from either Atlas entry page.
+function redirectScout() {
+    if (!/^#matchup-scout(?:\/|$)/.test(location.hash)) return false;
+    const url = new URL('../scout/', import.meta.url);
+    const year = new URLSearchParams(location.search).get('season');
+    if (year) url.searchParams.set('season', year);
+    if (location.hash !== '#matchup-scout') url.hash = location.hash;
+    location.replace(url.href);
+    return true;
+}
+window.addEventListener('hashchange', redirectScout);
+if (!redirectScout()) start().catch(error => {
     $('load-state').textContent = 'The season index could not load. Reload this page to try again.';
     console.error(error);
 });

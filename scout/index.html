@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Choose a season and two WNBA teams to see where to defend, where to attack and which players to watch.">
+  <title>Opponent scout | WNBA Shot Atlas</title>
+  <link rel="stylesheet" href="../explore/atlas.css?v=30">
+  <script src="../theme.js?v=light-default"></script>
+  <script type="module" src="../explore/scout-page.js?v=1"></script>
+<link rel="stylesheet" href="../site.css?v=4">
+  <link rel="stylesheet" href="scout.css?v=1">
+</head>
+<body>
+  <a class="skip" href="#scout-title">Skip to opponent scout</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <span class="brand"><span class="brand-ball" aria-hidden="true"></span>WNBA Shot Atlas</span>
+      <nav class="tabs" aria-label="Sections">
+        <a href="../">Atlas</a>
+        <a href="../#team-tools">Team tools</a>
+        <a href="./" aria-current="page">Opponent scout</a>
+        <a href="../#topic-models">Research</a>
+      </nav>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾</button>
+    </div>
+  </header>
+  <main class="page" id="scout-page">
+    <div id="atlas-content">
+      <section id="matchup-scout" class="scout" aria-labelledby="scout-title">
+        <div class="scout-intro">
+          <h1 id="scout-title">Opponent scout</h1>
+          <div class="scout-board" role="group" aria-label="Matchup settings">
+            <label>Season<select id="scout-year" aria-label="Regular season"></select></label>
+            <label>Your team<select id="scout-us" disabled></select></label>
+            <label>Opponent<select id="scout-them" disabled></select></label>
+            <div class="scout-side-control">
+              <span id="scout-side-label">Game plan</span>
+              <div class="scout-sides" role="group" aria-labelledby="scout-side-label">
+                <button type="button" data-scout-side="defend" aria-pressed="true">Defense</button>
+                <button type="button" data-scout-side="attack" aria-pressed="false">Offense</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="scout-status" role="status">Loading matchup…</p>
+        <button type="button" class="scout-retry" hidden>Try again</button>
+        <div class="scout-result" hidden>
+          <p class="scout-match"></p>
+          <div class="season-plan">
+            <div class="scout-reading" aria-live="polite" aria-atomic="true">
+              <h2 class="scout-lead"></h2>
+              <p class="scout-evidence"></p>
+              <div class="scout-comparison">
+                <h3 class="scout-unit"></h3>
+                <div class="scout-bars"></div>
+                <p class="scout-period"></p>
+              </div>
+              <p class="scout-watch-player"></p>
+            </div>
+            <div class="scout-map">
+              <canvas class="scout-court" role="img" aria-label="Highlighted court area"></canvas>
+              <label class="scout-area-picker">Show area<select id="scout-area"></select></label>
+            </div>
+          </div>
+          <details class="scout-details"><summary>Players and past matchups</summary>
+          <div class="scout-next">
+            <div><h4>Player to watch</h4><strong class="scout-star"></strong><p class="scout-star-note"></p></div>
+            <div><h4>A shot from their games</h4><p class="scout-cue"></p><p class="scout-cue-note"></p></div>
+          </div>
+          <div class="scout-grid"><div class="scout-chart">
+            <h4>Where the shots come from</h4>
+            <div class="scout-key"><span class="scout-off-key"></span><span class="scout-def-key"></span><span>League</span></div>
+            <div class="scout-row-head" aria-hidden="true"><span>Shot area</span><span class="scout-scale"></span><span>Took</span><span>Allowed</span><span>League</span></div>
+            <div class="scout-rows" role="group" aria-label="Select a shot area to scout"></div>
+            <p class="scout-sample"></p>
+          </div><div class="scout-watch"><p class="scout-area-title" aria-live="polite"></p><h4>If you watch the game</h4>
+            <p class="scout-question"></p><h4 class="scout-personnel-title"></h4><p class="scout-player-prompt">Pick a player to see their shots in these games.</p><ul class="scout-players"></ul>
+            <p class="scout-volume"></p></div></div>
+          <div class="scout-film"><div><h4 class="scout-film-title" aria-live="polite">Game logs</h4><p class="scout-met"></p><p class="scout-player-met"></p><p class="scout-film-note">One shot per game from the three latest meetings with a matching attempt. Links open the game play-by-play.</p><button type="button" class="scout-clear text-button" hidden>Show all shooters</button></div><ul class="scout-plays"></ul></div>
+          </details>
+          <details class="replay-check" hidden>
+            <summary>What did we expect before each game?</summary>
+            <p class="replay-info">Replays start once both teams have played five games that season.</p>
+            <div class="replay-games" role="group" aria-label="Games between these teams"></div>
+            <div class="replay-panel" hidden>
+              <label class="replay-toggle"><input type="checkbox" id="include-defense" checked><span>Include defense</span></label>
+              <p class="replay-pick" aria-live="polite"></p>
+              <button type="button" id="show-result" aria-expanded="false" aria-controls="game-result">Show what happened</button>
+              <p id="game-result" aria-live="polite" hidden></p>
+            </div>
+            <details class="replay-study" hidden>
+              <summary>Did scouting the defense help?</summary>
+              <p class="replay-summary"></p>
+              <div class="scout-sources"><a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/public_atlas/scout_replay.md">How we tested it</a><a class="replay-data">Game data</a></div>
+            </details>
+          </details>
+          <div class="scout-footer">
+            <div class="scout-actions">
+              <button type="button" class="scout-share">Copy matchup link</button>
+              <button type="button" class="scout-print">Print scout sheet</button>
+            </div>
+            <div class="scout-sources">
+              <a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/public_atlas/README.md#opponent-scout">How it works</a>
+              <a class="scout-data">Season data</a>
+            </div>
+          </div>
+          <p class="scout-action-status" role="status"></p>
+          <input class="scout-url" aria-label="Shareable matchup link" readonly hidden>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
