@@ -99,3 +99,29 @@ header.masthead {
 .tool-picker select { max-width:100%; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:.3rem; padding:.45rem; }
 #tool-status:empty, #lab-status:empty { display:none; }
 .atlas-report { border:0; display:block; width:100%; min-height:10rem; }
+
+.scout .scout-board { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 6rem minmax(9rem,.8fr) auto; }
+.scout .scout-brief [hidden], .scout .scout-result [hidden] { display:none !important; }
+.scout .replay-toggle { display:inline-flex; align-items:center; gap:.5rem; margin-top:.8rem; cursor:pointer; }
+.replay-toggle input { width:1.1rem; height:1.1rem; margin:0; accent-color:var(--deep); }
+.scout .replay-lead { max-width:26ch; font:600 clamp(1.8rem,3.5vw,3rem)/1.08 var(--serif); text-wrap:balance; }
+.scout .replay-unit { margin:.95rem 0 .45rem; font-weight:650; }
+.replay-chart { max-width:30rem; }
+.replay-chart div { display:grid; grid-template-columns:4.8rem 1fr 3.6rem; align-items:center; gap:.5rem; font-size:.92rem; margin-block:.32rem; }
+.replay-chart strong { text-align:right; font-variant-numeric:tabular-nums; }
+.replay-chart span { height:.64rem; background:var(--wash); }
+.replay-chart i { display:block; height:100%; background:var(--muted); }
+.replay-chart div:nth-child(2) i { background:var(--deep); }
+.replay-chart div:nth-child(3) i { background:var(--accent); }
+.scout .replay-note, .scout .replay-prior, .scout .replay-test { color:var(--muted); font-size:.9rem; }
+.scout .replay-note, .scout .replay-check p, .scout .replay-outcome:not(:empty) { margin-top:.7rem; max-width:62ch; }
+.scout #show-result { padding:.52rem .85rem; margin-top:.7rem; min-height:2.6rem; border:0; border-radius:.25rem; background:var(--deep); color:var(--surface); font:600 .92rem/1.35 var(--sans); }
+.replay-check { border-top:1px solid var(--line); }
+@media(max-width:62rem) {
+  .scout .scout-board { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .scout .scout-side-control { grid-column:1/-1; }
+}
+@media print { .printing-scout .replay-check { display:none; } }
+@media(max-width:38rem) {
+  .scout .replay { grid-row:1; }
+}

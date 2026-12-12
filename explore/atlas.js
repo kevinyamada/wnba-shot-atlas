@@ -1,6 +1,6 @@
 import { syncTeamTools } from './atlas-sections.js';
 import {franchiseView} from './franchises.js?v=1';
-import { matchupScout } from './matchup-scout.js?v=4';
+import { matchupScout } from './matchup-scout.js?v=5';
 import { teamMixMap } from './team-mix-map.js?v=2';
 import { shotChallenge } from './shot-challenge.js?v=3';
 import { paintCourt, paintHistory, canvasSquare, metricValue as value, per100 } from './drawing.js?v=8';
@@ -902,6 +902,10 @@ async function start() {
         const colours = palette();
         paintCourt(canvas, index.court, index.grid, [rule], colours, [], null, null, 'share', 1, 0,
             {zone, rule, fill: colours.accent});
+    }, async () => {
+        const data = await json('data/scout-replay.json');
+        if (!matches(data)) throw new Error('Scouting forecasts use a different source');
+        return data;
     }));
     json('data/team-mix-2025.json').then(data => {
         if (!matches(data)) return;

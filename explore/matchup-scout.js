@@ -1,3 +1,4 @@
+import { scoutReplay } from './scout-replay.js';
 const number = new Intl.NumberFormat('en-CA');
 const share = (n, total) => total ? 100 * n / total : 0;
 const pct = n => n.toFixed(1) + '%';
@@ -47,7 +48,7 @@ function gamePlan(side, area, zone) {
     return defending ? 'use your usual coverage on ' + zone.shots : 'take ' + zone.shots + ' when they’re open';
 }
 
-export function matchupScout(section, load, paintArea) {
+export function matchupScout(section, load, paintArea, loadReplay) {
     const find = selector => section.querySelector(selector);
     const season = find('#scout-year'), us = find('#scout-us'), them = find('#scout-them');
     const result = find('.scout-result'), status = find('.scout-status'), fallback = find('.scout-url');
@@ -57,8 +58,14 @@ export function matchupScout(section, load, paintArea) {
     let pack, side = 'defend', selected = 0, playerId, version = 0;
     areaPicker.replaceChildren(...locations.map(({name}, zone) => new Option(name, String(zone))));
 
+    const replay = scoutReplay(section, loadReplay, zone => {
+        if (zone === null && pack) {
+            court.setAttribute('aria-label', 'Half court with ' + locations[selected].name.toLowerCase() + ' highlighted.');
+        }
+        drawArea();
+    });
     function drawArea() {
-        if (pack && !result.hidden) paintArea(court, pack.season, selected);
+        if (pack && !result.hidden) paintArea(court, pack.season, replay.area ?? selected);
     }
     new ResizeObserver(drawArea).observe(court);
     new MutationObserver(drawArea).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
@@ -68,7 +75,7 @@ export function matchupScout(section, load, paintArea) {
         if (playerId) parts.push(playerId);
         return '#' + parts.join('/');
     }
-    function render(requested, who) {
+    function render(requested, who, overview = false) {
         const offense = side === 'defend' ? them.value : us.value;
         const defense = side === 'defend' ? us.value : them.value;
         const offName = short(pack.teams[offense]), defName = short(pack.teams[defense]);
@@ -171,11 +178,15 @@ export function matchupScout(section, load, paintArea) {
         find('.scout-data').href = new URL('data/matchup-scout-' + pack.season + '.json', import.meta.url);
         fallback.hidden = true;
         find('.scout-action-status').textContent = '';
-        if (location.hash.startsWith('#matchup-scout/')) history.replaceState(history.state, '', linkHash());
+        if (location.hash.startsWith('#matchup-scout/')) {
+            history.replaceState(history.state, '', Number.isInteger(requested) || overview ? linkHash() : '#matchup-scout');
+        }
+        replay.update({year:pack.season, key:offense + '-' + defense, defending:side === 'defend',
+            offName:offCity, defName:defCity, locations, overview:overview || Number.isInteger(requested)});
     }
     function matchup(wanted) {
         fill(them,pack.teams,wanted,'19',us.value);
-        render();
+        render(undefined, undefined, find('#scout-game').value === 'season');
     }
     async function open(state, anchor = false) {
         const request = ++version;
@@ -193,7 +204,7 @@ export function matchupScout(section, load, paintArea) {
             fill(us, pack.teams, state.us, year === '2026' ? '131935' : '8');
             fill(them, pack.teams, state.them, '19', us.value);
             side = state.side === 'attack' ? 'attack' : 'defend';
-            render(state.zone, state.player);
+            render(state.zone, state.player, !!state.overview);
             status.textContent = '';
             board.hidden = false;
             result.hidden = false;
@@ -218,9 +229,9 @@ export function matchupScout(section, load, paintArea) {
     find('.scout-clear').addEventListener('click',() => { render(selected); find('.scout-players button')?.focus({preventScroll:true}); });
     areaPicker.addEventListener('change', () => render(Number(areaPicker.value)));
     us.addEventListener('change',() => matchup(them.value));
-    them.addEventListener('change',() => render());
-    for (const b of section.querySelectorAll('[data-scout-side]')) b.addEventListener('click',() => {side=b.dataset.scoutSide; render();});
-    function switchYear() { open({year:season.value, us:us.value, them:them.value, side}); }
+    them.addEventListener('change',() => render(undefined, undefined, find('#scout-game').value === 'season'));
+    for (const b of section.querySelectorAll('[data-scout-side]')) b.addEventListener('click',() => {side=b.dataset.scoutSide; render(undefined, undefined, find('#scout-game').value === 'season');});
+    function switchYear() { open({year:season.value, us:us.value, them:them.value, side, overview:find('#scout-game').value === 'season'}); }
     season.addEventListener('change', switchYear);
     find('.scout-retry').addEventListener('click', switchYear);
     find('.scout-share').addEventListener('click', async () => {

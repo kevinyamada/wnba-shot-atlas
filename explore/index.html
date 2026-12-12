@@ -9,8 +9,8 @@
   <title>WNBA Shot Atlas | Explore 1997 to 2026</title>
   <link rel="stylesheet" href="atlas.css?v=30">
   <script src="../theme.js?v=light-default"></script>
-  <script type="module" src="atlas.js?v=34"></script>
-<link rel="stylesheet" href="../site.css?v=2">
+  <script type="module" src="atlas.js?v=35"></script>
+<link rel="stylesheet" href="../site.css?v=3">
 </head>
 <body>
   <a class="skip" href="#explorer">Skip to the shot explorer</a>
@@ -151,6 +151,7 @@
             <label>Your team<select id="scout-us"></select></label>
             <label>Opponent<select id="scout-them"></select></label>
             <label>Season<select id="scout-year"><option>2026</option><option>2025</option></select></label>
+            <label>Game replay<select id="scout-game" disabled><option>Loading…</option></select></label>
             <div class="scout-side-control">
               <span id="scout-side-label">Game plan</span>
               <div class="scout-sides" role="group" aria-labelledby="scout-side-label"><button type="button" data-scout-side="defend">Defense</button><button type="button" data-scout-side="attack">Offense</button></div>
@@ -160,10 +161,21 @@
         <p class="scout-status" role="status">Loading matchup data…</p><button type="button" class="scout-retry" hidden>Try again</button>
         <div class="scout-result" hidden>
           <p class="scout-match"></p>
+          <div class="replay-controls" hidden>
+            <label class="replay-toggle"><input type="checkbox" id="include-defense" checked><span>Include defense</span></label>
+          </div>
           <div class="scout-brief">
             <div class="scout-map">
               <canvas class="scout-court" role="img" aria-label="Highlighted court area"></canvas>
               <label class="scout-area-picker">Court area<select id="scout-area"></select></label>
+            </div>
+            <div class="replay" hidden aria-live="polite">
+              <h3 class="replay-lead"></h3>
+              <p class="replay-unit"></p>
+              <div class="replay-chart"></div>
+              <p class="replay-note"></p>
+              <button type="button" id="show-result" aria-controls="game-result" aria-expanded="false">Show result</button>
+              <p class="replay-outcome" id="game-result"></p>
             </div>
             <div class="scout-reading" aria-live="polite" aria-atomic="true">
               <h3 class="scout-lead"></h3>
@@ -171,6 +183,13 @@
               <p class="scout-period"></p>
             </div>
           </div>
+          <details class="replay-check">
+            <summary>Did scouting the defense help?</summary>
+            <p class="replay-summary"></p>
+            <p class="replay-test"></p>
+            <p class="replay-prior"></p>
+            <div class="scout-sources"><a href="https://github.com/kevinyamada/wnba-shot-atlas/blob/main/research/public_atlas/scout_replay.md">How we tested it</a><a class="replay-data">Game data</a></div>
+          </details>
           <details class="scout-details"><summary>Players and game details</summary>
           <div class="scout-next">
             <div><h4>Player to watch</h4><strong class="scout-star"></strong><p class="scout-star-note"></p></div>

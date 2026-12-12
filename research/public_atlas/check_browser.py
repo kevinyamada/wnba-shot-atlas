@@ -1021,11 +1021,34 @@ def verify(browser, url):
 
 def verify_matchup_scout(browser, base):
     js = browser.js
+    browser.call('Page.navigate', {'url':base + '?season=2026#matchup-scout'})
+    browser.wait("document.querySelector('.replay-lead')?.checkVisibility() && document.querySelector('#scout-game').value==='401856939'")
+    assert 'protect the basket' in js("document.querySelector('.replay-lead').textContent")
+    assert js("document.querySelector('.scout-court').dataset.area") == '0'
+    assert js("document.querySelector('.replay-outcome').textContent") == ''
+    assert not js("document.querySelector('.scout-details').checkVisibility()")
+    assert js("[...document.querySelectorAll('.replay-chart strong')].map(e=>e.textContent)") == ['30.0%','39.6%']
+    js("document.querySelector('#show-result').click()")
+    assert '28 of 75' in js("document.querySelector('.replay-outcome').textContent")
+    js("document.querySelector('#include-defense').click()")
+    assert js("document.querySelector('.scout-court').dataset.area") == '1'
+    assert '11 of 75' in js("document.querySelector('.replay-outcome').textContent")
+    browser.select('scout-game','401856970')
+    assert js("document.querySelector('.replay-outcome').textContent") == ''
+    js("document.querySelector('[data-scout-side=attack]').click()")
+    assert js("document.querySelector('#scout-game').value") == '401856970'
+    browser.call('Emulation.setDeviceMetricsOverride',{'width':320,'height':770,'deviceScaleFactor':1,'mobile':True})
+    browser.wait('document.documentElement.scrollWidth <= innerWidth')
+    browser.select('scout-game','season')
+    assert js("document.querySelector('.scout-area-picker').checkVisibility() && !document.querySelector('.replay').checkVisibility()")
+    browser.call('Emulation.clearDeviceMetricsOverride')
+    print('PREGAME_REPLAY_VERIFIED court, forecast, defense switch, results, game changes and mobile',flush=True)
     for year, us, them, side, zone in [(2026,131935,19,'defend',0), (2025,6,8,'attack',4)]:
         data = json.loads((ROOT / f'explore/data/matchup-scout-{year}.json').read_bytes())
         link = f'#matchup-scout/{year}/{us}/{them}/{side}/{zone}'
         browser.call('Page.navigate', {'url':base + link})
         browser.wait(f"document.querySelector('#scout-year')?.value === '{year}' && document.querySelector('#scout-us')?.value === '{us}' && document.querySelector('#scout-them')?.value === '{them}' && document.querySelector('.scout-result')?.hidden === false && document.querySelector('[data-scout-side][aria-pressed=true]')?.dataset.scoutSide === '{side}'")
+        browser.wait("document.querySelector('#scout-game').value==='season' && document.querySelector('.scout-reading').checkVisibility()")
         off, defense = (them, us) if side == 'defend' else (us, them)
         card = data['cards'][f'{off}-{defense}']
         opponent = data['teams'][str(them)].rsplit(' ', 1)[0]
