@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play review | WNBA Shot Atlas</title>
+<link rel="stylesheet" href="../explore/atlas.css?v=30">
+<link rel="stylesheet" href="../site.css?v=4">
+<link rel="stylesheet" href="review.css">
+<script src="../theme.js?v=light-default"></script>
+<script type="module" src="review.js"></script>
+</head>
+<body>
+<header class="masthead"><div class="masthead-inner">
+<span class="brand"><span class="brand-ball" aria-hidden="true"></span>WNBA Shot Atlas</span>
+<nav class="tabs" aria-label="Sections"><a href="../">Atlas</a><a href="../scout/">Opponent scout</a><a href="./" aria-current="page">Play review</a></nav>
+<button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾</button>
+</div></header>
+<main class="page">
+<p class="league">Spain · Men’s Liga ACB · 2025 to 2026</p>
+<h1>Shoot, pass or dribble?</h1>
+<p id="status" role="status">Loading plays…</p>
+<div id="app" hidden>
+<div class="toolbar">
+<label>Game <select id="game"></select></label>
+<div class="step"><button id="prev" aria-label="Previous play">←</button><span id="counter"></span><button id="next">Next play →</button></div>
+</div>
+<div class="board">
+<figure>
+<svg id="floor" viewBox="-1 -1 502 470" role="img" aria-label="Positions at the catch"></svg>
+<figcaption><span>● Ball handler</span><span>● Teammate</span><span>◇ Defender</span></figcaption>
+</figure>
+<section>
+<p class="meta" id="meta"></p>
+<h2 id="player"></h2>
+<p id="situation"></p>
+<div id="options" role="group" aria-label="Choose your next move"></div>
+<div id="feedback" aria-live="polite"></div>
+</section></div>
+<details><summary>How are plays compared?</summary>
+<p id="scope"></p>
+<p>We compare catches in other games with similar distance to the basket, distance to the closest defender, position across the court and time on the shot clock. Each option uses up to 50 possessions. A dribble counts even if the player later passes or shoots.</p>
+<p>Points include free throws and second chances until the team loses the ball. Players choose when to shoot or pass. An open shooter can have better options than a closely guarded one, even when the numbers look similar.</p>
+<p>In these 349 plays, matching situations was slightly less accurate at predicting points than using the average for each move. Use this to review choices, not to rank them.</p>
+<p>Source: <a href="https://github.com/SkillCorner/opendata-basketball/tree/4bbed2e35e8fdd2cf083e8c8b280b3e5381a2c66">SkillCorner</a> · <a href="https://github.com/kevinyamada/wnba-shot-atlas/tree/main/research/acb">Method and checks</a> · <a href="plays.json">Play data</a></p>
+</details>
+</div></main></body></html>
